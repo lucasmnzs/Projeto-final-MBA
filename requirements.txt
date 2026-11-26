@@ -1,0 +1,14 @@
+# Python 3.12 | versões fixas (Etapa 1: análise e preparação dos dados)
+ipykernel==7.4.0
+jupyter==1.1.1
+matplotlib==3.11.2
+nbconvert==7.17.2
+nbformat==5.11.1
+notebook==7.6.5
+numpy==2.5.5
+pandas==3.1.1
+pyarrow==26.0.1
+scikit-learn==1.9.1
+scipy==1.18.1
+seaborn==0.13.2
+statsmodels==0.15.0

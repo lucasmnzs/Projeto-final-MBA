@@ -1,0 +1,390 @@
+DICIONÁRIO DE DADOS: previsão de reinternação em até 30 dias
+====================================================================================================
+Base: Diabetes 130-US Hospitals for Years 1999-2008 (UCI Machine Learning Repository,
+      Strack et al., 2014, licença CC BY 4.0). 130 hospitais dos EUA, pacientes diabéticos.
+Arquivo descrito: data/processed/base_consolidada.parquet (gerado por src/consolidacao.py)
+Formato: 99,343 internações x 44 colunas (42 features + patient_nbr + target_30d). Sem valores ausentes.
+Unidade de análise: a internação. Escopo: sem altas por óbito ou hospice.
+Fontes das descrições: UCI, Strack et al. (2014, Tabela 1) e data/raw/IDS_mapping.csv.
+Convenção: 'Desconhecido' = dado ausente ('?') ou código que significa 'sem informação'.
+
+1. COLUNAS DA BASE CONSOLIDADA
+----------------------------------------------------------------------------------------------------
+
+race
+  Tipo:       categórica (6 categorias)
+  Descrição:  Raça do paciente, como registrada no prontuário.
+  Valores:    Caucasian (74.7%), AfricanAmerican (18.9%), Desconhecido (2.2%), Hispanic (2.0%),
+              Other (1.5%), Asian (0.6%)
+  Tratamento: Ausentes ('?', 2,2%) viram 'Desconhecido'. Usada também nos testes de viés (Etapa 3).
+
+gender
+  Tipo:       categórica (3 categorias)
+  Descrição:  Sexo do paciente.
+  Valores:    Female (53.8%), Male (46.2%), Desconhecido (0.0%)
+  Tratamento: 'Unknown/Invalid' (3 linhas) vira 'Desconhecido'. Usada também nos testes de viés.
+
+age
+  Tipo:       ordinal (inteiro 0-9)
+  Descrição:  Faixa etária do paciente, em intervalos de 10 anos ([0-10) a [90-100)).
+  Valores:    7 (25.5%), 6 (22.2%), 5 (17.2%), 8 (16.5%), 4 (9.7%), 3 (3.8%), 9 (2.6%), 2 (1.7%), 1
+              (0.7%), 0 (0.2%)
+  Tratamento: Codificada como ordinal: 0 = [0-10), 1 = [10-20), ..., 9 = [90-100).
+
+admission_type_id
+  Tipo:       categórica (6 categorias)
+  Descrição:  Tipo de admissão (código). 1 Emergency, 2 Urgent, 3 Elective, 4 Newborn, 7 Trauma
+              Center. Descrições em data/raw/IDS_mapping.csv.
+  Valores:    1 (52.7%), 3 (18.8%), 2 (18.3%), Desconhecido (10.2%), 7 (0.0%), 4 (0.0%)
+  Tratamento: Código tratado como categoria (texto). Códigos 5 Not Available, 6 NULL e 8 Not Mapped
+              viram 'Desconhecido'.
+
+discharge_disposition_id
+  Tipo:       categórica (20 categorias)
+  Descrição:  Destino do paciente na alta (código), ex.: 1 alta para casa, 3 transferido para SNF, 6
+              casa com home care, 22 reabilitação. Descrições em data/raw/IDS_mapping.csv.
+  Valores:    1 (60.6%), 3 (14.0%), 6 (13.0%), Desconhecido (4.7%), 2 (2.1%), 22 (2.0%), 5 (1.2%), 4
+              (0.8%), 7 (0.6%), 23 (0.4%), 28 (0.1%), 8 (0.1%) ... (+8 categorias)
+  Tratamento: Internações com códigos de óbito ou hospice (11, 13, 14, 19, 20, 21) são REMOVIDAS
+              (fora do escopo). Código tratado como categoria; 18 NULL, 25 Not Mapped e 26
+              Unknown/Invalid viram 'Desconhecido'.
+
+admission_source_id
+  Tipo:       categórica (15 categorias)
+  Descrição:  Origem da admissão (código), ex.: 1 encaminhamento médico, 7 pronto-socorro, 4
+              transferência de hospital. Descrições em data/raw/IDS_mapping.csv.
+  Valores:    7 (56.2%), 1 (29.4%), Desconhecido (6.9%), 4 (3.1%), 6 (2.3%), 2 (1.1%), 5 (0.8%), 3
+              (0.2%), 8 (0.0%), 22 (0.0%), 10 (0.0%), 14 (0.0%) ... (+3 categorias)
+  Tratamento: Código tratado como categoria; 9 e 15 Not Available, 17 NULL, 20 Not Mapped e 21
+              Unknown/Invalid viram 'Desconhecido'.
+
+time_in_hospital
+  Tipo:       numérica (inteiro)
+  Descrição:  Dias entre a admissão e a alta (1 a 14).
+  Valores:    1 a 14 (mediana 4)
+  Tratamento: Mantida como numérica. Outliers mantidos (valores plausíveis).
+
+num_lab_procedures
+  Tipo:       numérica (inteiro)
+  Descrição:  Número de exames laboratoriais realizados durante a internação.
+  Valores:    1 a 132 (mediana 44)
+  Tratamento: Mantida como numérica. Outliers mantidos.
+
+num_procedures
+  Tipo:       numérica (inteiro)
+  Descrição:  Número de procedimentos (exceto exames laboratoriais) na internação.
+  Valores:    0 (46.0%), 1 (20.4%), 2 (12.5%), 3 (9.3%), 6 (4.8%), 4 (4.1%), 5 (3.0%)
+  Tratamento: Mantida como numérica.
+
+num_medications
+  Tipo:       numérica (inteiro)
+  Descrição:  Número de medicamentos distintos (nomes genéricos) administrados na internação.
+  Valores:    1 a 81 (mediana 15)
+  Tratamento: Mantida como numérica. Outliers mantidos.
+
+number_outpatient
+  Tipo:       numérica (inteiro)
+  Descrição:  Número de consultas ambulatoriais do paciente no ano anterior à internação.
+  Valores:    0 a 42 (mediana 0)
+  Tratamento: Mantida como numérica. Muito assimétrica; outliers mantidos (carregam sinal).
+
+number_emergency
+  Tipo:       numérica (inteiro)
+  Descrição:  Número de atendimentos de emergência do paciente no ano anterior à internação.
+  Valores:    0 a 76 (mediana 0)
+  Tratamento: Mantida como numérica. Muito assimétrica; outliers mantidos (carregam sinal).
+
+number_inpatient
+  Tipo:       numérica (inteiro)
+  Descrição:  Número de internações do paciente no ano anterior à internação.
+  Valores:    0 a 21 (mediana 0)
+  Tratamento: Mantida como numérica. Variável mais associada ao alvo; outliers mantidos.
+
+number_diagnoses
+  Tipo:       numérica (inteiro)
+  Descrição:  Número de diagnósticos registrados no sistema para a internação.
+  Valores:    1 a 16 (mediana 8)
+  Tratamento: Mantida como numérica.
+
+max_glu_serum
+  Tipo:       categórica (4 categorias)
+  Descrição:  Resultado da glicose sérica, se o exame foi feito: >200, >300, Norm (normal) ou None
+              (exame não realizado).
+  Valores:    None (94.8%), Norm (2.6%), >200 (1.4%), >300 (1.2%)
+  Tratamento: 'None' NÃO é ausente: significa exame não realizado e é mantido como categoria.
+
+A1Cresult
+  Tipo:       categórica (4 categorias)
+  Descrição:  Resultado da HbA1c, se o exame foi feito: >8 (acima de 8%), >7 (entre 7% e 8%), Norm
+              (abaixo de 7%) ou None (exame não realizado).
+  Valores:    None (83.1%), >8 (8.2%), Norm (5.0%), >7 (3.8%)
+  Tratamento: 'None' NÃO é ausente: significa exame não realizado e é mantido como categoria. Base
+              do teste de hipótese da Entrega 1.
+
+metformin
+  Tipo:       categórica (4 categorias)
+  Descrição:  Medicamento para diabetes (metformin): se foi prescrito e se a dose mudou durante a
+              internação. No = não prescrito; Steady = dose mantida; Up = dose aumentada; Down =
+              dose reduzida.
+  Valores:    No (80.0%), Steady (18.3%), Up (1.1%), Down (0.6%)
+  Tratamento: Mantida como está (categórica). Nenhum ausente.
+
+repaglinide
+  Tipo:       categórica (4 categorias)
+  Descrição:  Medicamento para diabetes (repaglinide): se foi prescrito e se a dose mudou durante a
+              internação. No = não prescrito; Steady = dose mantida; Up = dose aumentada; Down =
+              dose reduzida.
+  Valores:    No (98.5%), Steady (1.4%), Up (0.1%), Down (0.0%)
+  Tratamento: Mantida como está (categórica). Nenhum ausente.
+
+nateglinide
+  Tipo:       categórica (4 categorias)
+  Descrição:  Medicamento para diabetes (nateglinide): se foi prescrito e se a dose mudou durante a
+              internação. No = não prescrito; Steady = dose mantida; Up = dose aumentada; Down =
+              dose reduzida.
+  Valores:    No (99.3%), Steady (0.7%), Up (0.0%), Down (0.0%)
+  Tratamento: Mantida como está (categórica). Nenhum ausente.
+
+chlorpropamide
+  Tipo:       categórica (4 categorias)
+  Descrição:  Medicamento para diabetes (chlorpropamide): se foi prescrito e se a dose mudou durante
+              a internação. No = não prescrito; Steady = dose mantida; Up = dose aumentada; Down =
+              dose reduzida.
+  Valores:    No (99.9%), Steady (0.1%), Up (0.0%), Down (0.0%)
+  Tratamento: Mantida como está (categórica). Nenhum ausente.
+
+glimepiride
+  Tipo:       categórica (4 categorias)
+  Descrição:  Medicamento para diabetes (glimepiride): se foi prescrito e se a dose mudou durante a
+              internação. No = não prescrito; Steady = dose mantida; Up = dose aumentada; Down =
+              dose reduzida.
+  Valores:    No (94.8%), Steady (4.6%), Up (0.3%), Down (0.2%)
+  Tratamento: Mantida como está (categórica). Nenhum ausente.
+
+acetohexamide
+  Tipo:       categórica (2 categorias)
+  Descrição:  Medicamento para diabetes (acetohexamide): se foi prescrito e se a dose mudou durante
+              a internação. No = não prescrito; Steady = dose mantida; Up = dose aumentada; Down =
+              dose reduzida.
+  Valores:    No (100.0%), Steady (0.0%)
+  Tratamento: Mantida como está (categórica). Nenhum ausente.
+
+glipizide
+  Tipo:       categórica (4 categorias)
+  Descrição:  Medicamento para diabetes (glipizide): se foi prescrito e se a dose mudou durante a
+              internação. No = não prescrito; Steady = dose mantida; Up = dose aumentada; Down =
+              dose reduzida.
+  Valores:    No (87.4%), Steady (11.3%), Up (0.8%), Down (0.6%)
+  Tratamento: Mantida como está (categórica). Nenhum ausente.
+
+glyburide
+  Tipo:       categórica (4 categorias)
+  Descrição:  Medicamento para diabetes (glyburide): se foi prescrito e se a dose mudou durante a
+              internação. No = não prescrito; Steady = dose mantida; Up = dose aumentada; Down =
+              dose reduzida.
+  Valores:    No (89.4%), Steady (9.2%), Up (0.8%), Down (0.6%)
+  Tratamento: Mantida como está (categórica). Nenhum ausente.
+
+tolbutamide
+  Tipo:       categórica (2 categorias)
+  Descrição:  Medicamento para diabetes (tolbutamide): se foi prescrito e se a dose mudou durante a
+              internação. No = não prescrito; Steady = dose mantida; Up = dose aumentada; Down =
+              dose reduzida.
+  Valores:    No (100.0%), Steady (0.0%)
+  Tratamento: Mantida como está (categórica). Nenhum ausente.
+
+pioglitazone
+  Tipo:       categórica (4 categorias)
+  Descrição:  Medicamento para diabetes (pioglitazone): se foi prescrito e se a dose mudou durante a
+              internação. No = não prescrito; Steady = dose mantida; Up = dose aumentada; Down =
+              dose reduzida.
+  Valores:    No (92.7%), Steady (7.0%), Up (0.2%), Down (0.1%)
+  Tratamento: Mantida como está (categórica). Nenhum ausente.
+
+rosiglitazone
+  Tipo:       categórica (4 categorias)
+  Descrição:  Medicamento para diabetes (rosiglitazone): se foi prescrito e se a dose mudou durante
+              a internação. No = não prescrito; Steady = dose mantida; Up = dose aumentada; Down =
+              dose reduzida.
+  Valores:    No (93.7%), Steady (6.1%), Up (0.2%), Down (0.1%)
+  Tratamento: Mantida como está (categórica). Nenhum ausente.
+
+acarbose
+  Tipo:       categórica (4 categorias)
+  Descrição:  Medicamento para diabetes (acarbose): se foi prescrito e se a dose mudou durante a
+              internação. No = não prescrito; Steady = dose mantida; Up = dose aumentada; Down =
+              dose reduzida.
+  Valores:    No (99.7%), Steady (0.3%), Up (0.0%), Down (0.0%)
+  Tratamento: Mantida como está (categórica). Nenhum ausente.
+
+miglitol
+  Tipo:       categórica (4 categorias)
+  Descrição:  Medicamento para diabetes (miglitol): se foi prescrito e se a dose mudou durante a
+              internação. No = não prescrito; Steady = dose mantida; Up = dose aumentada; Down =
+              dose reduzida.
+  Valores:    No (100.0%), Steady (0.0%), Down (0.0%), Up (0.0%)
+  Tratamento: Mantida como está (categórica). Nenhum ausente.
+
+troglitazone
+  Tipo:       categórica (2 categorias)
+  Descrição:  Medicamento para diabetes (troglitazone): se foi prescrito e se a dose mudou durante a
+              internação. No = não prescrito; Steady = dose mantida; Up = dose aumentada; Down =
+              dose reduzida.
+  Valores:    No (100.0%), Steady (0.0%)
+  Tratamento: Mantida como está (categórica). Nenhum ausente.
+
+tolazamide
+  Tipo:       categórica (3 categorias)
+  Descrição:  Medicamento para diabetes (tolazamide): se foi prescrito e se a dose mudou durante a
+              internação. No = não prescrito; Steady = dose mantida; Up = dose aumentada; Down =
+              dose reduzida.
+  Valores:    No (100.0%), Steady (0.0%), Up (0.0%)
+  Tratamento: Mantida como está (categórica). Nenhum ausente.
+
+insulin
+  Tipo:       categórica (4 categorias)
+  Descrição:  Medicamento para diabetes (insulin): se foi prescrito e se a dose mudou durante a
+              internação. No = não prescrito; Steady = dose mantida; Up = dose aumentada; Down =
+              dose reduzida.
+  Valores:    No (46.7%), Steady (30.3%), Down (12.0%), Up (11.1%)
+  Tratamento: Mantida como está (categórica). Nenhum ausente.
+
+glyburide-metformin
+  Tipo:       categórica (4 categorias)
+  Descrição:  Medicamento para diabetes (glyburide-metformin): se foi prescrito e se a dose mudou
+              durante a internação. No = não prescrito; Steady = dose mantida; Up = dose aumentada;
+              Down = dose reduzida.
+  Valores:    No (99.3%), Steady (0.7%), Up (0.0%), Down (0.0%)
+  Tratamento: Mantida como está (categórica). Nenhum ausente.
+
+glipizide-metformin
+  Tipo:       categórica (2 categorias)
+  Descrição:  Medicamento para diabetes (glipizide-metformin): se foi prescrito e se a dose mudou
+              durante a internação. No = não prescrito; Steady = dose mantida; Up = dose aumentada;
+              Down = dose reduzida.
+  Valores:    No (100.0%), Steady (0.0%)
+  Tratamento: Mantida como está (categórica). Nenhum ausente.
+
+glimepiride-pioglitazone
+  Tipo:       categórica (2 categorias)
+  Descrição:  Medicamento para diabetes (glimepiride-pioglitazone): se foi prescrito e se a dose
+              mudou durante a internação. No = não prescrito; Steady = dose mantida; Up = dose
+              aumentada; Down = dose reduzida.
+  Valores:    No (100.0%), Steady (0.0%)
+  Tratamento: Mantida como está (categórica). Nenhum ausente.
+
+metformin-rosiglitazone
+  Tipo:       categórica (2 categorias)
+  Descrição:  Medicamento para diabetes (metformin-rosiglitazone): se foi prescrito e se a dose
+              mudou durante a internação. No = não prescrito; Steady = dose mantida; Up = dose
+              aumentada; Down = dose reduzida.
+  Valores:    No (100.0%), Steady (0.0%)
+  Tratamento: Mantida como está (categórica). Nenhum ausente.
+
+metformin-pioglitazone
+  Tipo:       categórica (2 categorias)
+  Descrição:  Medicamento para diabetes (metformin-pioglitazone): se foi prescrito e se a dose mudou
+              durante a internação. No = não prescrito; Steady = dose mantida; Up = dose aumentada;
+              Down = dose reduzida.
+  Valores:    No (100.0%), Steady (0.0%)
+  Tratamento: Mantida como está (categórica). Nenhum ausente.
+
+change
+  Tipo:       categórica (2 categorias)
+  Descrição:  Indica se houve mudança na medicação para diabetes (dose ou princípio ativo). Ch =
+              houve mudança; No = não houve.
+  Valores:    No (53.6%), Ch (46.4%)
+  Tratamento: Mantida como categórica.
+
+diabetesMed
+  Tipo:       categórica (2 categorias)
+  Descrição:  Indica se algum medicamento para diabetes foi prescrito (Yes/No).
+  Valores:    Yes (77.2%), No (22.8%)
+  Tratamento: Mantida como categórica.
+
+diag_1_grupo
+  Tipo:       categórica (20 categorias)
+  Descrição:  Grupo do diagnóstico principal: capítulo do CID-9 do código original diag_1, com
+              diabetes (250.xx) separado. Códigos V e E têm grupos próprios.
+  Valores:    Circulatório (29.8%), Respiratório (10.0%), Digestivo (9.1%), Diabetes (8.7%),
+              Sintomas e mal definidos (7.7%), Lesões e envenenamentos (6.9%), Geniturinário (5.0%),
+              Osteomuscular (5.0%), Neoplasias (3.2%), Endócrinas e metabólicas (2.7%), Infecciosas
+              (2.6%), Pele (2.5%) ... (+8 categorias)
+  Tratamento: Criada a partir de diag_1 (texto). Ausentes viram 'Desconhecido'. A coluna original
+              diag_1 sai da base.
+
+diag_2_grupo
+  Tipo:       categórica (20 categorias)
+  Descrição:  Grupo do diagnóstico secundário (diag_2), mesmo agrupamento de diag_1_grupo.
+  Valores:    Circulatório (30.9%), Diabetes (12.8%), Respiratório (9.8%), Endócrinas e metabólicas
+              (8.1%), Geniturinário (7.8%), Sintomas e mal definidos (4.5%), Digestivo (3.9%), Pele
+              (3.6%), Sangue (2.9%), Mentais (2.7%), Lesões e envenenamentos (2.4%), Neoplasias
+              (2.3%) ... (+8 categorias)
+  Tratamento: Criada a partir de diag_2. Ausentes viram 'Desconhecido'.
+
+diag_3_grupo
+  Tipo:       categórica (20 categorias)
+  Descrição:  Grupo do diagnóstico secundário adicional (diag_3), mesmo agrupamento de diag_1_grupo.
+  Valores:    Circulatório (29.4%), Diabetes (17.1%), Endócrinas e metabólicas (8.9%), Respiratório
+              (6.5%), Geniturinário (6.1%), Sintomas e mal definidos (4.4%), Códigos V (fatores de
+              saúde) (3.8%), Digestivo (3.5%), Mentais (3.1%), Sangue (2.5%), Pele (2.4%), Lesões e
+              envenenamentos (1.9%) ... (+8 categorias)
+  Tratamento: Criada a partir de diag_3. Ausentes viram 'Desconhecido'.
+
+patient_nbr
+  Tipo:       identificador (grupo)
+  Descrição:  Identificador único do paciente.
+  Valores:    135 a 189502619 (mediana 4.54177e+07)
+  Tratamento: NÃO é feature. Fica na base só para dividir treino/teste por paciente
+              (GroupShuffleSplit / StratifiedGroupKFold).
+
+target_30d
+  Tipo:       binária (alvo)
+  Descrição:  ALVO. 1 se o paciente foi reinternado em menos de 30 dias após a alta (readmitted =
+              '<30'); 0 caso contrário ('>30' ou 'NO').
+  Valores:    0 (88.6%), 1 (11.4%)
+  Tratamento: Criada a partir de readmitted. Taxa positiva na base consolidada: 11,39%.
+
+
+2. COLUNAS REMOVIDAS DA BASE BRUTA
+----------------------------------------------------------------------------------------------------
+
+encounter_id
+  Descrição:  Identificador único da internação.
+  Motivo:     Identificador: não tem valor preditivo e poderia vazar ordem temporal.
+
+readmitted
+  Descrição:  Dias até a reinternação: '<30', '>30' ou 'NO'.
+  Motivo:     Origem do alvo (coluna espelho). Substituída por target_30d.
+
+weight
+  Descrição:  Peso do paciente, em faixas de 25 libras.
+  Motivo:     Apenas 3,1% preenchida (abaixo do limiar de 95%).
+
+payer_code
+  Descrição:  Fonte pagadora (ex.: Medicare, Blue Cross, particular).
+  Motivo:     60,4% preenchida (abaixo do limiar de 95%).
+
+medical_specialty
+  Descrição:  Especialidade do médico responsável pela admissão.
+  Motivo:     50,9% preenchida (abaixo do limiar de 95%).
+
+examide
+  Descrição:  Medicamento para diabetes (examide).
+  Motivo:     Constante: 'No' em todas as linhas.
+
+citoglipton
+  Descrição:  Medicamento para diabetes (citoglipton).
+  Motivo:     Constante: 'No' em todas as linhas.
+
+diag_1, diag_2, diag_3
+  Descrição:  Códigos CID-9 do diagnóstico principal e dos secundários (mais de 700 valores únicos
+              cada).
+  Motivo:     Substituídas por diag_1_grupo, diag_2_grupo e diag_3_grupo (capítulos do CID-9).
+
+
+3. LINHAS REMOVIDAS
+----------------------------------------------------------------------------------------------------
+
+2.423 internações (2,4%) com alta por óbito ou hospice (discharge_disposition_id 11, 13, 14, 19, 20,
+21): o acompanhamento pós-alta não se aplica a elas, e a taxa de reinternação nelas é de 1,8%.

@@ -1,0 +1,6 @@
+﻿cenário,linhas,% da base original,positivos,taxa positiva (%),Δ taxa (p.p.),features
+0. Base original,101766,100.0,11357,11.16,0.0,47
+1. Sem óbito/hospice,99343,97.62,11314,11.39,0.23,47
+2. + colunas fora do limiar removidas; ausentes = 'Desconhecido',99343,97.62,11314,11.39,0.23,42
+3. + colunas fora do limiar removidas; LINHAS com ausentes removidas,95673,94.01,11023,11.52,0.36,42
+"4. (descartada) linhas com ausente em QUALQUER coluna, sem remover colunas",1026,1.01,100,9.75,-1.41,47

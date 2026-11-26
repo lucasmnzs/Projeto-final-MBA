@@ -1,0 +1,17 @@
+﻿item,status,detalhe
+Volume >= 10.000 linhas,OK,"101,766 linhas"
+Formato estruturado (CSV),OK,.csv
+Sem linhas 100% duplicadas,OK,0 duplicadas
+Sem colunas vazias,OK,nenhuma
+Features com variância,DECISÃO,"decisão: remover as colunas constantes ['examide', 'citoglipton']"
+Target preenchido,OK,0 nulos
+Target categórica (discreta),OK,binarizada: 1 = reinterna em <=30 dias
+Classe minoritária > 5%,OK,classe positiva = 11.2%
+Variáveis do futuro (óbito/hospice na alta),DECISÃO,"decisão: remover 2,423 internações (2.4%); taxa de reinternação nelas: 1.8%"
+Dados repetidos (mesmo paciente no treino e teste),DECISÃO,"71,518 pacientes; 23.5% com mais de 1 internação. Decisão: manter todas as internações e dividir treino/teste POR PACIENTE (GroupKFold)"
+IDs trapaceiros (ordem do ID),OK,"amplitude entre decis: 1.4% (indicativo, não prova). IDs ficam fora do modelo"
+Coluna espelho,DECISÃO,decisão: readmitted e target_30d ficam fora das features
+Mistura de dados (split antes do pré-processamento),DECISÃO,"decisão: sem imputação; escalonamento/codificação dentro do Pipeline, após o split por paciente"
+Atraso da vida real (dado existe no momento da previsão),ATENÇÃO,premissa: previsão na alta. Confirmar com a tutoria se os diagnósticos já estão codificados na alta
+Limiar de preenchimento (95%),DECISÃO,"decisão: remover ['weight', 'payer_code', 'medical_specialty']; 42 features mantidas"
+Base após as regras de limpeza,OK,"99,343 linhas (97.6% da original); 42 features; taxa positiva 11.4% (original 11.2%); ausentes: desconhecido"
