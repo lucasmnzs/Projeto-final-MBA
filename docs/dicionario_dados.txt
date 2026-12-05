@@ -16,20 +16,22 @@ race
   Descrição:  Raça do paciente, como registrada no prontuário.
   Valores:    Caucasian (74.7%), AfricanAmerican (18.9%), Desconhecido (2.2%), Hispanic (2.0%),
               Other (1.5%), Asian (0.6%)
-  Tratamento: Ausentes ('?', 2,2%) viram 'Desconhecido'. Usada também nos testes de viés (Etapa 3).
+  Tratamento: Ausentes ('?', 2,2%) viram 'Desconhecido'.
 
 gender
   Tipo:       categórica (3 categorias)
   Descrição:  Sexo do paciente.
   Valores:    Female (53.8%), Male (46.2%), Desconhecido (0.0%)
-  Tratamento: 'Unknown/Invalid' (3 linhas) vira 'Desconhecido'. Usada também nos testes de viés.
+  Tratamento: 'Unknown/Invalid' (3 linhas) vira 'Desconhecido'. Usada também nos testes de viés
+              (Etapa 3).
 
 age
   Tipo:       ordinal (inteiro 0-9)
   Descrição:  Faixa etária do paciente, em intervalos de 10 anos ([0-10) a [90-100)).
   Valores:    7 (25.5%), 6 (22.2%), 5 (17.2%), 8 (16.5%), 4 (9.7%), 3 (3.8%), 9 (2.6%), 2 (1.7%), 1
               (0.7%), 0 (0.2%)
-  Tratamento: Codificada como ordinal: 0 = [0-10), 1 = [10-20), ..., 9 = [90-100).
+  Tratamento: Codificada como ordinal: 0 = [0-10), 1 = [10-20), ..., 9 = [90-100). Usada também nos
+              testes de viés por faixa etária (Etapa 3).
 
 admission_type_id
   Tipo:       categórica (6 categorias)
@@ -104,7 +106,8 @@ number_diagnoses
   Tipo:       numérica (inteiro)
   Descrição:  Número de diagnósticos registrados no sistema para a internação.
   Valores:    1 a 16 (mediana 8)
-  Tratamento: Mantida como numérica.
+  Tratamento: Mantida como numérica na base (usada no EDA). FORA DO MODELO (Etapa 2): a codificação
+              CID só é concluída depois da alta, e o modelo é usado na alta.
 
 max_glu_serum
   Tipo:       categórica (4 categorias)
@@ -311,7 +314,8 @@ diag_1_grupo
               Osteomuscular (5.0%), Neoplasias (3.2%), Endócrinas e metabólicas (2.7%), Infecciosas
               (2.6%), Pele (2.5%) ... (+8 categorias)
   Tratamento: Criada a partir de diag_1 (texto). Ausentes viram 'Desconhecido'. A coluna original
-              diag_1 sai da base.
+              diag_1 sai da base. FORA DO MODELO (Etapa 2): a codificação CID só é concluída depois
+              da alta, e o modelo é usado na alta.
 
 diag_2_grupo
   Tipo:       categórica (20 categorias)
@@ -320,7 +324,8 @@ diag_2_grupo
               (8.1%), Geniturinário (7.8%), Sintomas e mal definidos (4.5%), Digestivo (3.9%), Pele
               (3.6%), Sangue (2.9%), Mentais (2.7%), Lesões e envenenamentos (2.4%), Neoplasias
               (2.3%) ... (+8 categorias)
-  Tratamento: Criada a partir de diag_2. Ausentes viram 'Desconhecido'.
+  Tratamento: Criada a partir de diag_2. Ausentes viram 'Desconhecido'. FORA DO MODELO (Etapa 2): a
+              codificação CID só é concluída depois da alta, e o modelo é usado na alta.
 
 diag_3_grupo
   Tipo:       categórica (20 categorias)
@@ -329,7 +334,8 @@ diag_3_grupo
               (6.5%), Geniturinário (6.1%), Sintomas e mal definidos (4.4%), Códigos V (fatores de
               saúde) (3.8%), Digestivo (3.5%), Mentais (3.1%), Sangue (2.5%), Pele (2.4%), Lesões e
               envenenamentos (1.9%) ... (+8 categorias)
-  Tratamento: Criada a partir de diag_3. Ausentes viram 'Desconhecido'.
+  Tratamento: Criada a partir de diag_3. Ausentes viram 'Desconhecido'. FORA DO MODELO (Etapa 2): a
+              codificação CID só é concluída depois da alta, e o modelo é usado na alta.
 
 patient_nbr
   Tipo:       identificador (grupo)

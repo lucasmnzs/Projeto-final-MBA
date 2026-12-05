@@ -1,0 +1,19 @@
+# Só entram na imagem: src/, api/ e data/raw/IDS_mapping.csv (ver Dockerfile)
+.git
+.venv
+venv
+env
+**/__pycache__
+**/*.py[cod]
+.pytest_cache
+.ipynb_checkpoints
+.vscode
+.idea
+.env
+.claude
+data/processed
+data/raw/diabetic_data.csv
+notebooks
+docs
+Relatorios
+tests

@@ -1,14 +1,24 @@
-# Python 3.12 | versões fixas (Etapa 1: análise e preparação dos dados)
+# Python 3.12 | versões fixas do projeto inteiro (análise, modelagem, API e testes).
+# A imagem Docker da API usa só api/requirements.txt (subconjunto com as mesmas versões).
+fastapi==0.165.2
+httpx==0.28.1
 ipykernel==7.4.0
+joblib==1.6.0
 jupyter==1.1.1
+lightgbm==4.7.0
 matplotlib==3.11.2
 nbconvert==7.17.2
 nbformat==5.11.1
 notebook==7.6.5
 numpy==2.5.5
+optuna==5.1.0
 pandas==3.1.1
+pydantic==2.14.4
 pyarrow==26.0.1
+pytest==9.2.0
 scikit-learn==1.9.1
 scipy==1.18.1
 seaborn==0.13.2
+shap==0.54.1
 statsmodels==0.15.0
+uvicorn==0.55.0

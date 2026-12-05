@@ -31,11 +31,11 @@ TRAT_MED = "Mantida como está (categórica). Nenhum ausente."
 # coluna: (descrição, tratamento aplicado)
 COLUNAS = {
     "race": ("Raça do paciente, como registrada no prontuário.",
-             "Ausentes ('?', 2,2%) viram 'Desconhecido'. Usada também nos testes de viés (Etapa 3)."),
+             "Ausentes ('?', 2,2%) viram 'Desconhecido'."),
     "gender": ("Sexo do paciente.",
-               "'Unknown/Invalid' (3 linhas) vira 'Desconhecido'. Usada também nos testes de viés."),
+               "'Unknown/Invalid' (3 linhas) vira 'Desconhecido'. Usada também nos testes de viés (Etapa 3)."),
     "age": ("Faixa etária do paciente, em intervalos de 10 anos ([0-10) a [90-100)).",
-            "Codificada como ordinal: 0 = [0-10), 1 = [10-20), ..., 9 = [90-100)."),
+            "Codificada como ordinal: 0 = [0-10), 1 = [10-20), ..., 9 = [90-100). Usada também nos testes de viés por faixa etária (Etapa 3)."),
     "admission_type_id": ("Tipo de admissão (código). 1 Emergency, 2 Urgent, 3 Elective, 4 Newborn, "
                           "7 Trauma Center. Descrições em data/raw/IDS_mapping.csv.",
                           "Código tratado como categoria (texto). Códigos 5 Not Available, 6 NULL e "
@@ -66,7 +66,8 @@ COLUNAS = {
     "number_inpatient": ("Número de internações do paciente no ano anterior à internação.",
                          "Mantida como numérica. Variável mais associada ao alvo; outliers mantidos."),
     "number_diagnoses": ("Número de diagnósticos registrados no sistema para a internação.",
-                         "Mantida como numérica."),
+                         "Mantida como numérica na base (usada no EDA)."
+                         " FORA DO MODELO (Etapa 2): a codificação CID só é concluída depois da alta, e o modelo é usado na alta."),
     "max_glu_serum": ("Resultado da glicose sérica, se o exame foi feito: >200, >300, Norm (normal) "
                       "ou None (exame não realizado).",
                       "'None' NÃO é ausente: significa exame não realizado e é mantido como categoria."),
@@ -82,12 +83,15 @@ COLUNAS = {
     "diag_1_grupo": ("Grupo do diagnóstico principal: capítulo do CID-9 do código original diag_1, "
                      "com diabetes (250.xx) separado. Códigos V e E têm grupos próprios.",
                      "Criada a partir de diag_1 (texto). Ausentes viram 'Desconhecido'. A coluna "
-                     "original diag_1 sai da base."),
+                     "original diag_1 sai da base."
+                     " FORA DO MODELO (Etapa 2): a codificação CID só é concluída depois da alta, e o modelo é usado na alta."),
     "diag_2_grupo": ("Grupo do diagnóstico secundário (diag_2), mesmo agrupamento de diag_1_grupo.",
-                     "Criada a partir de diag_2. Ausentes viram 'Desconhecido'."),
+                     "Criada a partir de diag_2. Ausentes viram 'Desconhecido'."
+                     " FORA DO MODELO (Etapa 2): a codificação CID só é concluída depois da alta, e o modelo é usado na alta."),
     "diag_3_grupo": ("Grupo do diagnóstico secundário adicional (diag_3), mesmo agrupamento de "
                      "diag_1_grupo.",
-                     "Criada a partir de diag_3. Ausentes viram 'Desconhecido'."),
+                     "Criada a partir de diag_3. Ausentes viram 'Desconhecido'."
+                     " FORA DO MODELO (Etapa 2): a codificação CID só é concluída depois da alta, e o modelo é usado na alta."),
     "patient_nbr": ("Identificador único do paciente.",
                     "NÃO é feature. Fica na base só para dividir treino/teste por paciente "
                     "(GroupShuffleSplit / StratifiedGroupKFold)."),

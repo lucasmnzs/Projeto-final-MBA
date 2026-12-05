@@ -1,10 +1,10 @@
 # Previsão de reinternação em até 30 dias (pacientes diabéticos)
 
-> **API:** _(será publicada na Etapa 4)_
+> **API:** `https://SEU-SERVICO.onrender.com` (documentação interativa em `/docs`) · _substituir pela URL do Render após o deploy_
 
 Projeto Final do MBA, Caminho 4 (base própria e deploy de API). Base: **Diabetes 130-US Hospitals for Years 1999-2008** ([UCI Machine Learning Repository](https://archive.ics.uci.edu/dataset/296/diabetes+130-us+hospitals+for+years+1999-2008); Strack et al., 2014; licença CC BY 4.0).
 
-**Status:** Entrega 0 validada · **Entrega 1 (Etapa 1: diagnóstico e preparação) concluída** · Entrega 2 (modelagem, otimização, IA responsável e deploy) a seguir.
+**Status:** Entrega 0 validada · Entrega 1 (Etapa 1: diagnóstico e preparação) concluída · **Entrega 2: Etapas 2 (modelagem e inteligência de negócio), 3 (otimização e IA responsável) e 4 (API e deploy) concluídas**.
 
 ## 1. Problema
 
@@ -22,7 +22,7 @@ Reinternações em até 30 dias custam caro para o hospital e indicam falhas na 
 
 - **Técnico:** **AUC-ROC**, para comparar modelos, porque mede a capacidade de *ordenar* pacientes por risco, que é o uso pretendido, e **recall da classe positiva** no limiar escolhido, porque deixar um paciente de risco sem acompanhamento é o erro mais caro. F1, precisão, PR-AUC e acurácia entram como contexto. A acurácia sozinha engana: prever sempre "não reinterna" já acerta 88,6%.
 - **Negócio:** **custo evitado** = (reinternações evitadas × custo médio de uma reinternação) − (pacientes acompanhados × custo do acompanhamento).
-  - *Fonte proposta para o custo:* AHRQ/HCUP, [Statistical Brief #278](https://hcup-us.ahrq.gov/reports/statbriefs/sb278-Conditions-Frequent-Readmissions-By-Payer-2018.jsp) (custo médio de US$ 15.200 por reinternação em 30 dias, dados de 2018) e [Statistical Brief #304](https://hcup-us.ahrq.gov/reports/statbriefs/sb304-readmissions-2016-2020.pdf) (US$ 16.300 em 2020). O valor específico de diabetes, a taxa de câmbio e as suposições de custo e eficácia do acompanhamento serão fixados na Etapa 2.
+  - *Premissas (Etapa 2, todas com análise de sensibilidade):* custo médio de **US$ 15.200** por reinternação em 30 dias (AHRQ/HCUP, [Statistical Brief #278](https://hcup-us.ahrq.gov/reports/statbriefs/sb278-Conditions-Frequent-Readmissions-By-Payer-2018.jsp), dados de 2018; faixa por pagador de US$ 10.900 a 16.400); acompanhamento pós-alta evita **18%** das reinternações (Leppin et al., 2014, meta-análise: RR 0,82, IC 95% 0,73 a 0,91); custo do acompanhamento de **US$ 450** por paciente. Os valores ficam em dólar porque os dados e os custos são de hospitais dos EUA.
 
 ## 3. Exploração inicial: principais achados do EDA
 
@@ -57,33 +57,191 @@ Detalhes em [notebooks/01_eda.ipynb](notebooks/01_eda.ipynb). Cada hipótese de 
 | Códigos `*_id` | Tratados como categorias (texto) | São códigos, não quantidades |
 | Outliers | **Todos mantidos** | São valores plausíveis, e os "outliers" de `number_inpatient` têm 26% de reinternação: é sinal, não ruído |
 | Fora das features | `encounter_id`, `readmitted` (removidas); `patient_nbr` fica **só para o split** | Identificadores e coluna espelho do alvo |
+| Diagnósticos fora do modelo | `diag_1_grupo` a `diag_3_grupo` e `number_diagnoses` ficam na base (usados no EDA), mas **não entram no modelo** (decisão da Etapa 2) | A codificação CID normalmente só é concluída depois da alta, e o modelo é usado **na** alta: usar essas colunas seria vazamento por "atraso da vida real" |
 
-**Base consolidada** ([data/processed/base_consolidada.parquet](data/processed/base_consolidada.parquet)): 99.343 internações × 44 colunas (42 features + `patient_nbr` + `target_30d`), sem ausentes. O dicionário completo está em [docs/dicionario_dados.txt](docs/dicionario_dados.txt).
+**Base consolidada** ([data/processed/base_consolidada.parquet](data/processed/base_consolidada.parquet)): 99.343 internações × 44 colunas (42 features + `patient_nbr` + `target_30d`), sem ausentes. O modelo usa **38** dessas features (sem as 4 de diagnóstico). O dicionário completo está em [docs/dicionario_dados.txt](docs/dicionario_dados.txt).
 
-## 5. Estrutura do repositório
+## 5. Modelagem e inteligência de negócio (Etapa 2)
+
+Detalhes em [notebooks/02_modelagem.ipynb](notebooks/02_modelagem.ipynb). O código reutilizável (features, split, pipelines, métricas e impacto) está em [src/modelagem.py](src/modelagem.py).
+
+**Método:** teste de 20% separado **por paciente** e estratificado (nenhum paciente nos dois lados). Validação cruzada de 5 folds também agrupada por paciente, com o pré-processamento dentro do `Pipeline`. Três modelos contra um baseline, todos com `class_weight="balanced"`.
+
+| Modelo | AUC-ROC (CV, média ± dp) | AUC-ROC (teste) | PR-AUC (teste) |
+|---|---|---|---|
+| Dummy (taxa base) | 0,500 | 0,500 | 0,114 |
+| Regressão logística | 0,660 ± 0,009 | 0,656 | 0,202 |
+| Árvore de decisão | 0,652 ± 0,008 | 0,647 | 0,191 |
+| **LightGBM (escolhido)** | **0,664 ± 0,007** | **0,665** | **0,212** |
+
+**Escolha:** o LightGBM tem o melhor AUC e PR-AUC, é estável e não sobreajusta (o AUC do teste é igual ao da validação cruzada). A vantagem sobre a regressão logística é pequena, e a logística fica como plano B interpretável. Um AUC de cerca de 0,66 é o patamar típico de reinternação em 30 dias: o modelo serve para **priorizar** o acompanhamento, e não para decidir sozinho.
+
+**Impacto financeiro (teste, 19.870 altas):** o limiar foi escolhido pelo resultado financeiro nas previsões fora da amostra do **treino** (0,60). Com ele, o hospital acompanha **15,4%** das altas e alcança **30,9%** dos pacientes que reinternariam. A precisão é de **22,9%**, o dobro da taxa base.
+
+| Estratégia | Altas acompanhadas | Resultado líquido por 1.000 altas |
+|---|---|---|
+| Ninguém (sem programa) | 0% | US$ 0 |
+| Todos | 100% | −US$ 138.396 |
+| Regra: ≥ 1 internação prévia | 33,4% | −US$ 178 |
+| Sorteio (mesma quantidade do modelo) | 15,4% | −US$ 20.326 |
+| Regressão logística | 15,6% | US$ 23.588 |
+| **LightGBM** | **15,4%** | **US$ 27.041** (ROI de 39%) |
+
+![Resultado por estratégia](docs/figuras/e2_estrategias.png)
+
+- Num hospital com 10 mil altas de diabéticos por ano, o modelo vale cerca de **US$ 270 mil por ano**. **Reduzir os falsos negativos em 10%** acrescentaria cerca de **US$ 180 mil por ano**, porque cada paciente de risco encontrado vale US$ 2.286 líquidos, contra US$ 450 de cada acompanhamento desnecessário evitado.
+- **Sensibilidade:** o resultado é positivo em 25 de 27 combinações de premissas (os outros 2 ficam perto de zero). A premissa que mais pesa é a eficácia do acompanhamento.
+
+**Plano de teste A/B:** randomização 1:1 **por paciente** entre os sinalizados pelo modelo: (A) cuidado usual × (B) cuidado usual + acompanhamento pós-alta (ligação em até 72 h, revisão de medicação, consulta em até 7 dias). A métrica principal é a reinternação em 30 dias, analisada por intenção de tratar com teste z de duas proporções. As métricas de proteção são mortalidade e satisfação. Para detectar a queda esperada de 22,9% para 18,7% (α = 5%, poder de 80%), são necessários **1.525 pacientes por grupo**, então a recomendação é rodar o teste em vários hospitais da rede. O notebook também traz uma variante que compara o modelo com o critério atual, com a mesma capacidade de acompanhamento.
+
+## 6. Otimização e IA responsável (Etapa 3)
+
+Detalhes em [notebooks/03_otimizacao_ia_responsavel.ipynb](notebooks/03_otimizacao_ia_responsavel.ipynb). As funções de SHAP e de viés estão em [src/ia_responsavel.py](src/ia_responsavel.py).
+
+**Optuna:** 50 tentativas (amostrador TPE com interrupção antecipada), otimizando o AUC-ROC nos **mesmos 5 folds agrupados por paciente** da Etapa 2.
+
+| Modelo | AUC (CV) | AUC (teste) | AUC (treino) | Limiar | Acompanhados | Líquido por 1.000 altas |
+|---|---|---|---|---|---|---|
+| LightGBM da Etapa 2 | 0,664 | 0,665 | 0,743 | 0,60 | 15,4% | US$ 27.041 |
+| **LightGBM otimizado (final)** | **0,668** | **0,665** | **0,693** | **0,59** | **17,7%** | **US$ 26.420** |
+
+- O ganho de AUC na validação cruzada (+0,004) **não se confirmou no teste**: a diferença é de −0,0002, com IC 95% por bootstrap de pacientes de −0,003 a +0,003. Os dois modelos são equivalentes em ordenação e em resultado financeiro.
+- O ganho real foi em **robustez**: a distância entre o AUC de treino e o de teste caiu de 0,078 para 0,028 (árvores menores e mais regularização). O modelo otimizado foi mantido, porque foi escolhido pela validação cruzada, como planejado, e não pelo teste.
+- **Conclusão:** o modelo chegou ao teto destas variáveis. A próxima melhora depende de dados novos (apoio social, adesão, consulta pós-alta), e não de mais ajuste.
+
+**SHAP: as 3 variáveis que mais pesam** (juntas, 57% da importância):
+
+| # | Variável | Importância | Efeito |
+|---|---|---|---|
+| 1 | Internações no ano anterior (`number_inpatient`) | 31% | Nenhuma internação reduz o risco; cada internação a mais o aumenta (H1) |
+| 2 | Destino da alta (`discharge_disposition_id`) | 20% | Casa reduz o risco; reabilitação, outra instituição, outro hospital ou instituição de enfermagem aumentam (H5) |
+| 3 | Faixa etária (`age`) | 6% | Risco bem menor abaixo dos 20 anos e levemente maior a partir dos 60 (H3) |
+
+![SHAP: importância das variáveis](docs/figuras/e3_shap_importancia.png)
+
+**Testes de viés (sexo e faixa etária, no teste, com o limiar final):**
+- **Sexo: sem viés.** Mesma taxa de sinalização (17,8% e 17,6%), recall e taxa de falsos positivos sem diferença significativa (p = 0,19 e p = 0,48) e mesmo AUC (0,663 e 0,666).
+- **Faixa etária: alerta no recall.** A sinalização acompanha o risco real (os idosos são os mais sinalizados), mas o modelo encontra 52% das reinternações abaixo dos 40 anos e só cerca de 30% a partir dos 60 (p < 0,001; razão de 0,57 a 0,61 contra o melhor grupo). A causa é o AUC mais baixo entre os idosos (0,62 contra 0,75), cujo risco depende de fatores ausentes na base. **Recomendações:** monitorar recall e AUC por faixa, estratificar o teste A/B por idade e buscar variáveis de fragilidade.
+- A raça é usada pelo modelo, mas ficou fora desta auditoria, que cobriu os eixos definidos com o negócio.
+
+**Modelo final:** [api/modelo/modelo_reinternacao.joblib](api/modelo/modelo_reinternacao.joblib) (pipeline completo + limiar 0,59), com metadados em [api/modelo/metadados.json](api/modelo/metadados.json).
+
+## 7. Produtização e deploy (Etapa 4)
+
+O modelo final é servido por uma **API FastAPI** ([api/main.py](api/main.py)) empacotada em **Docker** ([Dockerfile](Dockerfile)) e publicada no **Render**. A API recebe os dados da alta **no formato da base original** e aplica as mesmas regras de limpeza do treino ([src/consolidacao.py](src/consolidacao.py)). Um teste automatizado confirma que, partindo do CSV bruto, a API chega exatamente ao mesmo escore do modelo.
+
+| Rota | O que faz |
+|---|---|
+| `GET /` | Informações da API e um exemplo de entrada |
+| `GET /saude` | Verificação de saúde (usada pelo Render) |
+| `GET /modelo` | Metadados: features, limiar, métricas de teste, premissas financeiras e versões |
+| `POST /prever` | Risco de **uma** alta: escore, decisão (`acompanhar`), recomendação e os 5 fatores que mais pesaram (SHAP) |
+| `POST /prever/lote` | O mesmo para até 1.000 altas, com o total a acompanhar |
+
+Altas por óbito ou hospice e valores fora do domínio (ex.: `gender = "X"`, `number_inpatient = -1`) são recusados com HTTP 422.
+
+### Exemplo de requisição
+
+Corpo em [api/exemplo_requisicao.json](api/exemplo_requisicao.json). Os medicamentos omitidos valem `"No"`:
+
+```bash
+curl -X POST https://SEU-SERVICO.onrender.com/prever \
+     -H "Content-Type: application/json" \
+     -d @api/exemplo_requisicao.json
+```
+
+Ou com o script de exemplo (só biblioteca padrão): `python api/exemplo_requisicao.py https://SEU-SERVICO.onrender.com`
+
+Resposta:
+
+```json
+{
+  "id_alta": "exemplo-001",
+  "escore": 0.688,
+  "limiar": 0.59,
+  "acompanhar": true,
+  "recomendacao": "Incluir no acompanhamento pós-alta: ligação de enfermagem em até 72 h, revisão de medicação e consulta em até 7 dias.",
+  "principais_fatores": [
+    {"variavel": "number_inpatient", "descricao": "Internações no ano anterior", "valor": "3",
+     "efeito": "aumenta o risco", "contribuicao": 0.6045},
+    {"variavel": "discharge_disposition_id", "descricao": "Destino da alta",
+     "valor": "3 (Discharged/transferred to SNF)", "efeito": "aumenta o risco", "contribuicao": 0.1716},
+    {"variavel": "A1Cresult", "descricao": "Resultado da HbA1c", "valor": ">8",
+     "efeito": "reduz o risco", "contribuicao": -0.0754},
+    {"variavel": "number_emergency", "descricao": "Idas à emergência no ano anterior", "valor": "1",
+     "efeito": "aumenta o risco", "contribuicao": 0.073},
+    {"variavel": "age", "descricao": "Faixa etária", "valor": "[70-80)",
+     "efeito": "aumenta o risco", "contribuicao": 0.0394}
+  ],
+  "versao_modelo": "1.0.0"
+}
+```
+
+O escore serve para **ordenar** os pacientes e não é uma probabilidade calibrada. A decisão vem do limiar escolhido pelo resultado financeiro (Etapa 2/3).
+
+### Rodar localmente
+
+```bash
+# Sem Docker
+uvicorn api.main:app --reload          # http://localhost:8000/docs
+python -m pytest                       # 18 testes da API
+
+# Com Docker (a mesma imagem que o Render constrói)
+docker build -t reinternacao-api .
+docker run -p 8000:8000 reinternacao-api
+python api/exemplo_requisicao.py       # chama http://localhost:8000
+```
+
+### Deploy no Render
+
+O repositório já traz o [Dockerfile](Dockerfile) na raiz e um blueprint ([render.yaml](render.yaml)). A imagem leva só `src/`, `api/` (com o modelo) e `data/raw/IDS_mapping.csv` (ver [.dockerignore](.dockerignore)), e instala só [api/requirements.txt](api/requirements.txt), com as mesmas versões do treino.
+
+1. Envie o repositório para o GitHub, incluindo `api/modelo/modelo_reinternacao.joblib`.
+2. No Render: **New → Blueprint**, conecte o repositório e escolha a branch. O Render lê o `render.yaml` e cria o serviço web (Docker, plano gratuito, health check em `/saude`). Outra opção é **New → Web Service**, com *Runtime: Docker*.
+3. Aguarde o build. O Render define a porta pela variável `PORT`, que o Dockerfile já usa.
+4. Teste: abra `https://SEU-SERVICO.onrender.com/docs` ou rode `python api/exemplo_requisicao.py https://SEU-SERVICO.onrender.com`.
+5. Atualize a URL no topo deste README.
+
+No plano gratuito, o serviço "dorme" depois de um tempo sem uso, e a primeira chamada pode levar cerca de 1 minuto.
+
+## 8. Estrutura do repositório
 
 ```
 projeto-reinternacao-diabetes/
 ├── README.md
-├── requirements.txt
+├── requirements.txt    dependências do projeto inteiro (análise, modelagem, API e testes)
+├── Dockerfile          imagem da API (Etapa 4)
+├── render.yaml         blueprint do deploy no Render
+├── pytest.ini
 ├── data/
 │   ├── raw/            diabetic_data.csv e IDS_mapping.csv (base original da UCI)
 │   └── processed/      base_consolidada.parquet (gerada por src/consolidacao.py)
 ├── docs/
 │   ├── dicionario_dados.txt
-│   └── figuras/        gráficos principais do EDA
+│   └── figuras/        gráficos do EDA, da modelagem (e2_*) e da Etapa 3 (e3_*)
 ├── notebooks/
-│   └── 01_eda.ipynb    EDA, teste de hipótese e base final (Entrega 1)
+│   ├── 01_eda.ipynb          EDA, teste de hipótese e base final (Entrega 1)
+│   ├── 02_modelagem.ipynb    modelos, impacto financeiro e plano de teste A/B (Etapa 2)
+│   └── 03_otimizacao_ia_responsavel.ipynb   Optuna, SHAP, viés e modelo final (Etapa 3)
 ├── src/
 │   ├── consolidacao.py regras de limpeza (reutilizadas na modelagem e na API)
-│   └── dicionario.py   gera o dicionário de dados
-├── api/                (Etapa 4)
-├── tests/              (Etapa 4)
+│   ├── dicionario.py   gera o dicionário de dados
+│   ├── modelagem.py    features, split por paciente, pipelines, métricas e impacto financeiro
+│   └── ia_responsavel.py  SHAP por variável original e métricas de viés por grupo
+├── api/
+│   ├── main.py         rotas FastAPI
+│   ├── esquemas.py     validação de entrada e formato de saída (Pydantic)
+│   ├── servico.py      carrega o modelo e gera escore, decisão e explicação SHAP
+│   ├── requirements.txt  dependências mínimas da imagem Docker
+│   ├── exemplo_requisicao.json / .py   exemplo de requisição
+│   └── modelo/         modelo final (joblib) e metadados.json
+├── tests/
+│   └── test_api.py     testes da API, inclusive a consistência com o modelo
 └── Relatorios/
     └── entrega0/       roteiro, pré-check e resultados da validação da base (Entrega 0)
 ```
 
-## 6. Como rodar do zero
+## 9. Como rodar do zero
 
 Pré-requisitos: Python 3.12 e Git.
 
@@ -104,6 +262,16 @@ python -m src.dicionario
 # 3. Executa o notebook de EDA de ponta a ponta
 python -m ipykernel install --user --name reinternacao --display-name "Python (.venv reinternacao)"
 python -m nbconvert --to notebook --execute --inplace notebooks/01_eda.ipynb
+
+# 4. Executa o notebook de modelagem (Etapa 2; cerca de 2 minutos)
+python -m nbconvert --to notebook --execute --inplace notebooks/02_modelagem.ipynb
+
+# 5. Executa a otimização e a IA responsável (Etapa 3; cerca de 5 minutos) e salva o modelo final
+python -m nbconvert --to notebook --execute --inplace notebooks/03_otimizacao_ia_responsavel.ipynb
+
+# 6. Testa e sobe a API (Etapa 4)
+python -m pytest
+uvicorn api.main:app --reload
 ```
 
 Os dados brutos já estão em `data/raw/`. Para baixá-los de novo, use a [página da base na UCI](https://archive.ics.uci.edu/dataset/296/diabetes+130-us+hospitals+for+years+1999-2008): o arquivo `.zip` contém `diabetic_data.csv` e `IDS_mapping.csv`, que vão para `data/raw/`.
@@ -116,21 +284,25 @@ Base consolidada:  99,343 linhas x 44 colunas (42 features + patient_nbr + targe
 Ausentes restantes: 0
 ```
 
-## 7. Pendências e próximos passos
+## 10. Próximos passos
 
-- **Tutoria:** confirmar se os diagnósticos (`diag_1` a `diag_3`) estão disponíveis no momento da alta. Se não estiverem, a Etapa 2 inclui uma análise de sensibilidade sem eles.
-- **Etapa 2:** split por paciente (`GroupShuffleSplit` + `StratifiedGroupKFold`), pipeline com `ColumnTransformer`, regressão logística, árvore de decisão e LightGBM contra um `DummyClassifier`, limiar por custo, impacto em reais e plano de teste A/B.
-- **Etapa 3:** Optuna, SHAP e testes de viés por raça, sexo e idade.
-- **Etapa 4:** API FastAPI, Docker e deploy no Render.
+- **Piloto e teste A/B** (plano na Etapa 2), estratificado por faixa etária, para medir a eficácia real do acompanhamento.
+- **Monitoramento em produção:** taxa de sinalização, recall e AUC por faixa etária e sexo, e a distribuição das variáveis de entrada (*drift*).
+- **Novas variáveis** (fragilidade, apoio social, consulta pós-alta marcada), que são o caminho para passar do teto atual de AUC.
 
 ## Limitações
 
 - Dados de 1999 a 2008, de hospitais dos EUA: protocolos e perfis atuais podem ser diferentes.
 - Associações encontradas no EDA não são relações de causa.
 - O modelo **não é uma ferramenta clínica** e não substitui o julgamento profissional.
+- O poder de discriminação é moderado (AUC de cerca de 0,66): parte do que causa reinternação (apoio em casa, adesão, acesso a consulta) não está nos dados.
+- O impacto financeiro depende de premissas da literatura, principalmente da eficácia do acompanhamento. O teste A/B foi desenhado para medi-la no próprio hospital.
+- O recall é menor entre os pacientes de 60 anos ou mais (ver Etapa 3). A auditoria de viés cobriu sexo e faixa etária.
+- Os escores não são probabilidades calibradas (por causa do peso de classe). Para decidir, vale o limiar, e não o valor do escore.
 
 ## Referências
 
 - Strack, B. et al. (2014). *Impact of HbA1c Measurement on Hospital Readmission Rates: Analysis of 70,000 Clinical Database Patient Records.* BioMed Research International, 2014, 781670.
 - UCI Machine Learning Repository: Diabetes 130-US Hospitals for Years 1999-2008.
 - AHRQ, Healthcare Cost and Utilization Project (HCUP), Statistical Briefs #278 e #304.
+- Leppin, A. L. et al. (2014). *Preventing 30-Day Hospital Readmissions: A Systematic Review and Meta-analysis of Randomized Trials.* JAMA Internal Medicine, 174(7), 1095-1107.

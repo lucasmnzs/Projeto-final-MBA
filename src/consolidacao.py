@@ -214,6 +214,24 @@ def consolidar(df_bruto, caminho_ids=CAMINHO_IDS):
     return ordenar_colunas(df)
 
 
+def codigos_fora_escopo(caminho_ids=CAMINHO_IDS):
+    """Códigos de destino da alta fora do escopo do modelo (óbito ou hospice)."""
+    return codigos_com_palavras("discharge_disposition_id", PALAVRAS_FORA_ESCOPO, caminho_ids)
+
+
+def preparar_para_previsao(df_registros, caminho_ids=CAMINHO_IDS):
+    """Aplica a uma alta nova (no formato do CSV bruto) as mesmas regras da consolidação.
+
+    Usada pela API (Etapa 4). Não remove linhas nem colunas: quem chama deve recusar antes
+    as altas fora do escopo (ver codigos_fora_escopo). 'race' ausente pode vir como None ou '?'.
+    """
+    df = df_registros.copy()
+    df = df.replace({"?": pd.NA})
+    df = tratar_ids(df, caminho_ids)
+    df = tratar_ausentes(df)
+    return codificar_idade(df)
+
+
 def resumo(df_bruto, df_final):
     """Texto curto com o antes e depois."""
     taxa_bruta = (df_bruto[ALVO_BRUTO] == CLASSE_POSITIVA).mean()

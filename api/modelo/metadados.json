@@ -1,0 +1,86 @@
+{
+  "modelo": "LightGBM otimizado com Optuna (Etapa 3)",
+  "versao": "1.0.0",
+  "alvo": "target_30d: reinternação em até 30 dias após a alta",
+  "features_numericas": [
+    "age",
+    "time_in_hospital",
+    "num_lab_procedures",
+    "num_procedures",
+    "num_medications",
+    "number_outpatient",
+    "number_emergency",
+    "number_inpatient"
+  ],
+  "features_categoricas": [
+    "race",
+    "gender",
+    "admission_type_id",
+    "discharge_disposition_id",
+    "admission_source_id",
+    "max_glu_serum",
+    "A1Cresult",
+    "metformin",
+    "repaglinide",
+    "nateglinide",
+    "chlorpropamide",
+    "glimepiride",
+    "acetohexamide",
+    "glipizide",
+    "glyburide",
+    "tolbutamide",
+    "pioglitazone",
+    "rosiglitazone",
+    "acarbose",
+    "miglitol",
+    "troglitazone",
+    "tolazamide",
+    "insulin",
+    "glyburide-metformin",
+    "glipizide-metformin",
+    "glimepiride-pioglitazone",
+    "metformin-rosiglitazone",
+    "metformin-pioglitazone",
+    "change",
+    "diabetesMed"
+  ],
+  "fora_do_modelo": [
+    "diag_1_grupo",
+    "diag_2_grupo",
+    "diag_3_grupo",
+    "number_diagnoses"
+  ],
+  "hiperparametros": {
+    "n_estimators": 450,
+    "learning_rate": 0.027662081628406963,
+    "num_leaves": 10,
+    "min_child_samples": 28,
+    "subsample": 0.7901619611949728,
+    "subsample_freq": 1,
+    "colsample_bytree": 0.8337177495611939,
+    "reg_lambda": 0.2603379378924284,
+    "max_depth": 9,
+    "reg_alpha": 6.212970640544661
+  },
+  "limiar": 0.59,
+  "premissas_financeiras_usd": {
+    "custo_reinternacao": 15200.0,
+    "eficacia": 0.18,
+    "custo_acompanhamento": 450.0
+  },
+  "metricas_teste": {
+    "auc_roc": 0.665,
+    "pr_auc": 0.211,
+    "recall": 0.3403,
+    "precisao": 0.2191,
+    "pct_acompanhados": 0.1769,
+    "liquido_por_1000_altas_usd": 26420.0
+  },
+  "auc_cv": 0.6677,
+  "versoes": {
+    "python": "3.12.10",
+    "scikit-learn": "1.9.1",
+    "lightgbm": "4.7.0",
+    "pandas": "3.1.1"
+  }
+}

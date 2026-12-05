@@ -1,0 +1,9 @@
+# Blueprint do Render: cria o serviço web a partir do Dockerfile da raiz do repositório
+services:
+  - type: web
+    name: reinternacao-diabetes-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /saude
+    autoDeploy: true
