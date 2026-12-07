@@ -1,5 +1,8 @@
 """Testes da API (Etapa 4). Rodar a partir da raiz: python -m pytest"""
 
+import json
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -54,6 +57,30 @@ def test_lote(cliente):
     assert corpo["total"] == 2
     assert [x["id_alta"] for x in corpo["resultados"]] == ["exemplo-001", "b"]
     assert corpo["acompanhar"] == sum(x["acompanhar"] for x in corpo["resultados"])
+
+
+EXEMPLOS = Path(__file__).resolve().parents[1] / "api" / "exemplos"
+# Decisão esperada para cada paciente de exemplo, como descrita no README.
+DECISAO_ESPERADA = {
+    "paciente_baixo_risco": False,
+    "paciente_idoso_baixo_risco": False,
+    "paciente_intermediario": False,
+    "paciente_no_limiar": True,
+    "paciente_jovem_alto_risco": True,
+    "paciente_alto_risco": True,
+}
+
+
+def test_pacientes_de_exemplo(cliente):
+    arquivos = {a.stem.split("_", 1)[1]: a for a in EXEMPLOS.glob("*.json")}  # "01_paciente_x" -> "paciente_x"
+    assert set(arquivos) == set(DECISAO_ESPERADA)
+    escores = {}
+    for nome, arquivo in arquivos.items():
+        r = cliente.post("/prever", json=json.loads(arquivo.read_text(encoding="utf-8")))
+        assert r.status_code == 200, nome
+        assert r.json()["acompanhar"] is DECISAO_ESPERADA[nome], nome
+        escores[nome] = r.json()["escore"]
+    assert escores["paciente_baixo_risco"] < escores["paciente_intermediario"] < escores["paciente_alto_risco"]
 
 
 def test_campos_opcionais_usam_padrao(cliente):

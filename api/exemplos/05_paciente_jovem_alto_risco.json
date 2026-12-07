@@ -1,0 +1,22 @@
+{
+  "id_alta": "paciente-jovem-alto-risco",
+  "race": "AfricanAmerican",
+  "gender": "Female",
+  "age": "[30-40)",
+  "admission_type_id": 1,
+  "discharge_disposition_id": 1,
+  "admission_source_id": 7,
+  "time_in_hospital": 4,
+  "num_lab_procedures": 50,
+  "num_procedures": 1,
+  "num_medications": 15,
+  "number_outpatient": 1,
+  "number_emergency": 2,
+  "number_inpatient": 4,
+  "max_glu_serum": "None",
+  "A1Cresult": "None",
+  "metformin": "No",
+  "insulin": "Up",
+  "change": "Ch",
+  "diabetesMed": "Yes"
+}

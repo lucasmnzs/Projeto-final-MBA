@@ -1,0 +1,22 @@
+{
+  "id_alta": "paciente-intermediario",
+  "race": "Caucasian",
+  "gender": "Male",
+  "age": "[50-60)",
+  "admission_type_id": 1,
+  "discharge_disposition_id": 1,
+  "admission_source_id": 7,
+  "time_in_hospital": 4,
+  "num_lab_procedures": 45,
+  "num_procedures": 1,
+  "num_medications": 14,
+  "number_outpatient": 0,
+  "number_emergency": 0,
+  "number_inpatient": 1,
+  "max_glu_serum": "None",
+  "A1Cresult": "None",
+  "metformin": "No",
+  "insulin": "Steady",
+  "change": "No",
+  "diabetesMed": "Yes"
+}

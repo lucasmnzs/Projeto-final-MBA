@@ -1,6 +1,6 @@
 # Previsão de reinternação em até 30 dias (pacientes diabéticos)
 
-> **API:** `https://SEU-SERVICO.onrender.com` (documentação interativa em `/docs`) · _substituir pela URL do Render após o deploy_
+> **API:** [`https://reinternacao-diabetes-api.onrender.com`](https://reinternacao-diabetes-api.onrender.com) (documentação interativa em [`/docs`](https://reinternacao-diabetes-api.onrender.com/docs))
 
 Projeto Final do MBA, Caminho 4 (base própria e deploy de API). Base: **Diabetes 130-US Hospitals for Years 1999-2008** ([UCI Machine Learning Repository](https://archive.ics.uci.edu/dataset/296/diabetes+130-us+hospitals+for+years+1999-2008); Strack et al., 2014; licença CC BY 4.0).
 
@@ -145,12 +145,12 @@ Altas por óbito ou hospice e valores fora do domínio (ex.: `gender = "X"`, `nu
 Corpo em [api/exemplo_requisicao.json](api/exemplo_requisicao.json). Os medicamentos omitidos valem `"No"`:
 
 ```bash
-curl -X POST https://SEU-SERVICO.onrender.com/prever \
+curl -X POST https://reinternacao-diabetes-api.onrender.com/prever \
      -H "Content-Type: application/json" \
      -d @api/exemplo_requisicao.json
 ```
 
-Ou com o script de exemplo (só biblioteca padrão): `python api/exemplo_requisicao.py https://SEU-SERVICO.onrender.com`
+Ou com o script de exemplo (só biblioteca padrão): `python api/exemplo_requisicao.py https://reinternacao-diabetes-api.onrender.com`
 
 Resposta:
 
@@ -179,12 +179,49 @@ Resposta:
 
 O escore serve para **ordenar** os pacientes e não é uma probabilidade calibrada. A decisão vem do limiar escolhido pelo resultado financeiro (Etapa 2/3).
 
+### Como enviar o seu próprio paciente
+
+A API calcula o escore na hora, a partir dos dados recebidos. Se você rodar o script sem indicar um arquivo, ele envia sempre o mesmo paciente (o de `exemplo_requisicao.json`) e por isso devolve sempre o mesmo resultado. O modelo é determinístico: o mesmo paciente recebe sempre o mesmo escore. Para testar outros pacientes:
+
+1. **Pelo navegador (`/docs`)**, o jeito mais fácil de explorar: abra [https://reinternacao-diabetes-api.onrender.com/docs](https://reinternacao-diabetes-api.onrender.com/docs), clique em `POST /prever` → **Try it out**, altere os valores do JSON e clique em **Execute**. A resposta aparece logo abaixo.
+2. **Pelo script, com os pacientes de exemplo ou com os seus**: o script aceita, depois da URL, um ou mais arquivos JSON ou uma pasta. Cada arquivo descreve uma alta, no mesmo formato de [api/exemplo_requisicao.json](api/exemplo_requisicao.json). Para criar um paciente seu, copie um dos arquivos de exemplo e altere os valores.
+
+   ```bash
+   # um paciente
+   python api/exemplo_requisicao.py https://reinternacao-diabetes-api.onrender.com api/exemplos/06_paciente_alto_risco.json
+   # todos os pacientes de exemplo, do menor para o maior risco
+   python api/exemplo_requisicao.py https://reinternacao-diabetes-api.onrender.com api/exemplos
+   # um arquivo seu (para a API local, use http://localhost:8000)
+   python api/exemplo_requisicao.py https://reinternacao-diabetes-api.onrender.com meu_paciente.json
+   ```
+
+3. **De qualquer sistema** (outro programa, Postman, curl, um front-end): basta fazer um `POST` com o JSON do paciente. É assim que o sistema de alta de um hospital usaria a API. Para vários pacientes de uma vez, use `POST /prever/lote`, com as altas dentro de `"altas": [...]`.
+
+#### Pacientes de exemplo
+
+A pasta [api/exemplos/](api/exemplos/) traz seis pacientes **fictícios**, montados para mostrar como o escore muda com o perfil. Escores com o modelo 1.0.0 e limiar de 0,59:
+
+| Arquivo | Perfil | Escore | Decisão |
+|---|---|---|---|
+| `01_paciente_baixo_risco.json` | 40 a 50 anos, nenhuma internação anterior, 2 dias internado, alta para casa | 0,269 | cuidado usual |
+| `02_paciente_idoso_baixo_risco.json` | 70 a 80 anos, nenhuma internação anterior, 3 dias internado, alta para casa | 0,346 | cuidado usual |
+| `03_paciente_intermediario.json` | 50 a 60 anos, 1 internação anterior, 4 dias internado, alta para casa | 0,529 | cuidado usual |
+| `04_paciente_no_limiar.json` | 60 a 70 anos, 1 internação anterior, 5 dias internado, alta com home care | 0,590 | acompanhar |
+| `05_paciente_jovem_alto_risco.json` | 30 a 40 anos, 4 internações e 2 idas à emergência no ano anterior | 0,774 | acompanhar |
+| `06_paciente_alto_risco.json` | 80 a 90 anos, 6 internações e 3 idas à emergência no ano anterior, alta para SNF | 0,809 | acompanhar |
+
+O que a tabela mostra:
+
+- **A idade sozinha não decide.** O idoso sem internações anteriores (02) fica abaixo do limiar, e o paciente de 30 a 40 anos com histórico de internações (05) fica bem acima. O histórico de internações (`number_inpatient`) é o fator que mais pesa nos seis casos.
+- **Os casos 03 e 04 ficam perto do limiar.** Pequenas diferenças de perfil mudam a decisão. O caso 04 fica exatamente no limiar e entra no acompanhamento.
+- Os perfis são ilustrativos e não vêm de pacientes reais. Um teste automatizado ([tests/test_api.py](tests/test_api.py)) confere que cada arquivo continua válido e que a decisão de cada um bate com esta tabela. Se o modelo for retreinado, a tabela precisa ser revisada.
+
 ### Rodar localmente
 
 ```bash
 # Sem Docker
 uvicorn api.main:app --reload          # http://localhost:8000/docs
-python -m pytest                       # 18 testes da API
+python -m pytest                       # 19 testes da API
 
 # Com Docker (a mesma imagem que o Render constrói)
 docker build -t reinternacao-api .
@@ -199,7 +236,7 @@ O repositório já traz o [Dockerfile](Dockerfile) na raiz e um blueprint ([rend
 1. Envie o repositório para o GitHub, incluindo `api/modelo/modelo_reinternacao.joblib`.
 2. No Render: **New → Blueprint**, conecte o repositório e escolha a branch. O Render lê o `render.yaml` e cria o serviço web (Docker, plano gratuito, health check em `/saude`). Outra opção é **New → Web Service**, com *Runtime: Docker*.
 3. Aguarde o build. O Render define a porta pela variável `PORT`, que o Dockerfile já usa.
-4. Teste: abra `https://SEU-SERVICO.onrender.com/docs` ou rode `python api/exemplo_requisicao.py https://SEU-SERVICO.onrender.com`.
+4. Teste: abra `https://reinternacao-diabetes-api.onrender.com/docs` ou rode `python api/exemplo_requisicao.py https://reinternacao-diabetes-api.onrender.com`.
 5. Atualize a URL no topo deste README.
 
 No plano gratuito, o serviço "dorme" depois de um tempo sem uso, e a primeira chamada pode levar cerca de 1 minuto.
@@ -234,6 +271,7 @@ projeto-reinternacao-diabetes/
 │   ├── servico.py      carrega o modelo e gera escore, decisão e explicação SHAP
 │   ├── requirements.txt  dependências mínimas da imagem Docker
 │   ├── exemplo_requisicao.json / .py   exemplo de requisição
+│   ├── exemplos/        6 pacientes fictícios, do menor para o maior risco
 │   └── modelo/         modelo final (joblib) e metadados.json
 ├── tests/
 │   └── test_api.py     testes da API, inclusive a consistência com o modelo

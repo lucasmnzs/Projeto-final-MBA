@@ -1,0 +1,22 @@
+{
+  "id_alta": "paciente-alto-risco",
+  "race": "Caucasian",
+  "gender": "Female",
+  "age": "[80-90)",
+  "admission_type_id": 1,
+  "discharge_disposition_id": 3,
+  "admission_source_id": 7,
+  "time_in_hospital": 9,
+  "num_lab_procedures": 70,
+  "num_procedures": 2,
+  "num_medications": 25,
+  "number_outpatient": 2,
+  "number_emergency": 3,
+  "number_inpatient": 6,
+  "max_glu_serum": "None",
+  "A1Cresult": "None",
+  "metformin": "No",
+  "insulin": "Up",
+  "change": "Ch",
+  "diabetesMed": "Yes"
+}
