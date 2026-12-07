@@ -83,6 +83,28 @@ def test_pacientes_de_exemplo(cliente):
     assert escores["paciente_baixo_risco"] < escores["paciente_intermediario"] < escores["paciente_alto_risco"]
 
 
+def test_rota_exemplos_lista_os_pacientes(cliente):
+    r = cliente.get("/exemplos")
+    assert r.status_code == 200
+    exemplos = r.json()["exemplos"]
+    assert [e["nome"] for e in exemplos] == sorted(a.stem for a in EXEMPLOS.glob("*.json"))
+    assert all(e["previsao"] == f"/exemplos/{e['nome']}" for e in exemplos)
+
+
+def test_rota_exemplo_da_o_mesmo_resultado_que_o_post(cliente):
+    for arquivo in EXEMPLOS.glob("*.json"):
+        via_get = cliente.get(f"/exemplos/{arquivo.stem}")
+        assert via_get.status_code == 200
+        via_post = cliente.post("/prever", json=json.loads(arquivo.read_text(encoding="utf-8")))
+        assert via_get.json()["resultado"] == via_post.json()
+
+
+def test_rota_exemplo_inexistente(cliente):
+    r = cliente.get("/exemplos/nao_existe")
+    assert r.status_code == 404
+    assert "01_paciente_baixo_risco" in r.json()["detail"]["disponiveis"]
+
+
 def test_campos_opcionais_usam_padrao(cliente):
     minimo = {k: EXEMPLO[k] for k in ["gender", "age", "admission_type_id", "discharge_disposition_id",
                                       "admission_source_id", "time_in_hospital", "num_lab_procedures",

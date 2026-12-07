@@ -6,7 +6,9 @@ Rodar localmente (a partir da raiz do projeto):
 Documentação interativa: http://localhost:8000/docs
 """
 
+import json
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 
@@ -14,6 +16,20 @@ from api.esquemas import EXEMPLO, Alta, Lote, Resultado, ResultadoLote
 from api.servico import AVISO, AltaForaDoEscopo, ServicoModelo
 
 servico: ServicoModelo | None = None
+
+# Pacientes fictícios de exemplo (api/exemplos/*.json), validados pelo mesmo esquema do POST /prever
+PASTA_EXEMPLOS = Path(__file__).parent / "exemplos"
+EXEMPLOS: dict[str, Alta] = {
+    arquivo.stem: Alta(**json.loads(arquivo.read_text(encoding="utf-8")))
+    for arquivo in sorted(PASTA_EXEMPLOS.glob("*.json"))
+}
+
+
+def _perfil(alta: Alta) -> str:
+    """Resumo legível do paciente, gerado a partir dos próprios dados."""
+    faixa = alta.age.strip("[)").replace("-", " a ") + " anos"  # "[40-50)" -> "40 a 50 anos"
+    return (f"{faixa}, {alta.number_inpatient} internação(ões) e {alta.number_emergency} ida(s) à "
+            f"emergência no ano anterior, {alta.time_in_hospital} dia(s) internado")
 
 
 @asynccontextmanager
@@ -48,7 +64,10 @@ def raiz():
         "api": app.title,
         "versao": app.version,
         "documentacao": "/docs",
+        "experimente": "abra /exemplos e depois um dos links de previsão, direto no navegador",
         "rotas": {"GET /saude": "status", "GET /modelo": "metadados do modelo",
+                  "GET /exemplos": "pacientes fictícios de exemplo",
+                  "GET /exemplos/{nome}": "previsão de um paciente de exemplo",
                   "POST /prever": "uma alta", "POST /prever/lote": "até 1.000 altas"},
         "exemplo_de_entrada": EXEMPLO,
         "aviso": AVISO,
@@ -86,3 +105,27 @@ def prever_lote(lote: Lote):
         raise HTTPException(status_code=422, detail=str(erro))
     return {"total": len(resultados), "acompanhar": sum(r["acompanhar"] for r in resultados),
             "resultados": resultados}
+
+
+@app.get("/exemplos", summary="Pacientes fictícios de exemplo, com o link da previsão de cada um")
+def listar_exemplos():
+    return {
+        "como_usar": ("Abra o link 'previsao' de um paciente para ver o resultado. Para testar variações, "
+                      "copie os 'dados' para POST /prever em /docs e altere os valores."),
+        "aviso": "Pacientes fictícios, montados para ilustrar como o escore muda com o perfil.",
+        "exemplos": [{"nome": nome, "perfil": _perfil(alta), "previsao": f"/exemplos/{nome}",
+                      "dados": _registro(alta)}
+                     for nome, alta in EXEMPLOS.items()],
+    }
+
+
+@app.get("/exemplos/{nome}", summary="Previsão de um paciente de exemplo (abre direto no navegador)")
+def prever_exemplo(nome: str):
+    alta = EXEMPLOS.get(nome)
+    if alta is None:
+        raise HTTPException(status_code=404,
+                            detail={"erro": f"Exemplo '{nome}' não encontrado.",
+                                    "disponiveis": list(EXEMPLOS)})
+    return {"paciente": {"nome": nome, "perfil": _perfil(alta), "dados": _registro(alta)},
+            "resultado": servico.prever([_registro(alta)])[0],
+            "aviso": AVISO}
