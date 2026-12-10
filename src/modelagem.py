@@ -178,9 +178,11 @@ class Premissas:
     eficacia: fração das reinternações evitadas entre os pacientes acompanhados.
         Leppin et al. (2014), JAMA Intern Med, meta-análise de 42 ensaios:
         RR = 0,82 (IC 95% 0,73-0,91), ou seja, 18% de redução.
-    custo_acompanhamento: custo por paciente acompanhado (ligações de enfermagem,
-        revisão de medicação, agendamento de consulta precoce). Ordem de grandeza
-        do braço "só ligações" em ensaio controlado: ~US$ 450.
+    custo_acompanhamento: custo por paciente de UM acompanhamento pós-alta de 30 dias
+        (ligações de enfermagem, revisão de medicação, consulta precoce): US$ 450.
+        Estimativa conservadora: Gardner et al. (2014), US$ 298 no Care Transitions
+        Intervention; CMS (PFS 2026), US$ 220-299 pela gestão da transição de 30 dias
+        (CPT 99495/99496); Kripalani et al. (2019), US$ 381 com enfermeiro coordenador.
     """
     custo_reinternacao: float = 15_200.0
     eficacia: float = 0.18

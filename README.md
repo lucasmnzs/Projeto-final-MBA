@@ -22,7 +22,7 @@ Reinternações em até 30 dias custam caro para o hospital e indicam falhas na 
 
 - **Técnico:** **AUC-ROC**, para comparar modelos, porque mede a capacidade de *ordenar* pacientes por risco, que é o uso pretendido, e **recall da classe positiva** no limiar escolhido, porque deixar um paciente de risco sem acompanhamento é o erro mais caro. F1, precisão, PR-AUC e acurácia entram como contexto. A acurácia sozinha engana: prever sempre "não reinterna" já acerta 88,6%.
 - **Negócio:** **custo evitado** = (reinternações evitadas × custo médio de uma reinternação) − (pacientes acompanhados × custo do acompanhamento).
-  - *Premissas (Etapa 2, todas com análise de sensibilidade):* custo médio de **US$ 15.200** por reinternação em 30 dias (AHRQ/HCUP, [Statistical Brief #278](https://hcup-us.ahrq.gov/reports/statbriefs/sb278-Conditions-Frequent-Readmissions-By-Payer-2018.jsp), dados de 2018; faixa por pagador de US$ 10.900 a 16.400); acompanhamento pós-alta evita **18%** das reinternações (Leppin et al., 2014, meta-análise: RR 0,82, IC 95% 0,73 a 0,91); custo do acompanhamento de **US$ 450** por paciente. Os valores ficam em dólar porque os dados e os custos são de hospitais dos EUA.
+  - *Premissas (Etapa 2, todas com análise de sensibilidade):* custo médio de **US$ 15.200** por reinternação em 30 dias (Weiss e Jiang, 2021: AHRQ/HCUP, [Statistical Brief #278](https://hcup-us.ahrq.gov/reports/statbriefs/sb278-Conditions-Frequent-Readmissions-By-Payer-2018.jsp), dados de 2018; faixa por pagador de US$ 10.900 a 16.400); acompanhamento pós-alta evita **18%** das reinternações (Leppin et al., 2014, meta-análise: RR 0,82, IC 95% 0,73 a 0,91); custo de **US$ 450** por paciente para um acompanhamento pós-alta de 30 dias, uma estimativa conservadora: as referências consultadas ficam entre US$ 220 e US$ 381 por paciente (Gardner et al., 2014: US$ 298 no Care Transitions Intervention; CMS, 2025: US$ 220 a US$ 299 pagos pelo Medicare pela gestão da transição de 30 dias; Kripalani et al., 2019: US$ 381 com enfermeiro coordenador). A justificativa completa está na seção 7.1 do [notebook 02](notebooks/02_modelagem.ipynb). Os valores ficam em dólar porque os dados e os custos são de hospitais dos EUA.
 
 ## 3. Exploração inicial: principais achados do EDA
 
@@ -59,7 +59,7 @@ Detalhes em [notebooks/01_eda.ipynb](notebooks/01_eda.ipynb). Cada hipótese de 
 | Fora das features | `encounter_id`, `readmitted` (removidas); `patient_nbr` fica **só para o split** | Identificadores e coluna espelho do alvo |
 | Diagnósticos fora do modelo | `diag_1_grupo` a `diag_3_grupo` e `number_diagnoses` ficam na base (usados no EDA), mas **não entram no modelo** (decisão da Etapa 2) | A codificação CID normalmente só é concluída depois da alta, e o modelo é usado **na** alta: usar essas colunas seria vazamento por "atraso da vida real" |
 
-**Base consolidada** ([data/processed/base_consolidada.parquet](data/processed/base_consolidada.parquet)): 99.343 internações × 44 colunas (42 features + `patient_nbr` + `target_30d`), sem ausentes. O modelo usa **38** dessas features (sem as 4 de diagnóstico). O dicionário completo está em [docs/dicionario_dados.txt](docs/dicionario_dados.txt).
+**Base consolidada** ([data/processed/base_consolidada.parquet](data/processed/base_consolidada.parquet)): 99.343 internações × 44 colunas (42 features + `patient_nbr` + `target_30d`), sem ausentes. O modelo da Etapa 2 usa **38** dessas features (sem as 4 de diagnóstico). O modelo final (Etapa 3) usa **37**, porque a raça foi retirada (seção 6). O dicionário completo está em [docs/dicionario_dados.txt](docs/dicionario_dados.txt).
 
 ## 5. Modelagem e inteligência de negócio (Etapa 2)
 
@@ -103,13 +103,18 @@ Detalhes em [notebooks/03_otimizacao_ia_responsavel.ipynb](notebooks/03_otimizac
 | Modelo | AUC (CV) | AUC (teste) | AUC (treino) | Limiar | Acompanhados | Líquido por 1.000 altas |
 |---|---|---|---|---|---|---|
 | LightGBM da Etapa 2 | 0,664 | 0,665 | 0,743 | 0,60 | 15,4% | US$ 27.041 |
-| **LightGBM otimizado (final)** | **0,668** | **0,665** | **0,693** | **0,59** | **17,7%** | **US$ 26.420** |
+| LightGBM otimizado, com raça | 0,668 | 0,665 | 0,693 | 0,59 | 17,7% | US$ 26.420 |
+| **LightGBM otimizado, sem raça (final)** | **0,668** | **0,665** | **0,693** | **0,61** | **15,0%** | **US$ 26.097** |
 
 - O ganho de AUC na validação cruzada (+0,004) **não se confirmou no teste**: a diferença é de −0,0002, com IC 95% por bootstrap de pacientes de −0,003 a +0,003. Os dois modelos são equivalentes em ordenação e em resultado financeiro.
 - O ganho real foi em **robustez**: a distância entre o AUC de treino e o de teste caiu de 0,078 para 0,028 (árvores menores e mais regularização). O modelo otimizado foi mantido, porque foi escolhido pela validação cruzada, como planejado, e não pelo teste.
 - **Conclusão:** o modelo chegou ao teto destas variáveis. A próxima melhora depende de dados novos (apoio social, adesão, consulta pós-alta), e não de mais ajuste.
 
-**SHAP: as 3 variáveis que mais pesam** (juntas, 57% da importância):
+**A raça no modelo: versão com e sem raça.** Como a raça é um atributo sensível, o modelo otimizado foi treinado de novo sem ela, com os mesmos hiperparâmetros, o mesmo split e o limiar escolhido de novo no treino.
+- **Empate em tudo:** AUC de 0,6646 sem raça contra 0,6650 com raça no teste (diferença de −0,0004, IC 95% de −0,0013 a +0,0007). A decisão de acompanhar ou não é a mesma em **97,2%** das altas, e o resultado financeiro fica na mesma faixa. A pequena diferença em dólar vem do limiar (0,61 contra 0,59): no mesmo limiar de 0,59, o modelo sem raça daria US$ 26.588 por 1.000 altas.
+- **Decisão: a raça foi retirada do modelo final.** Uma variável sensível que não melhora a previsão só traz risco: com ela, dois pacientes iguais em tudo, menos na raça, poderiam receber escores diferentes, sem nenhum ganho em troca. A API continua aceitando o campo `race`, por ser parte do formato da base original, mas o modelo não o usa.
+
+**SHAP: as 3 variáveis que mais pesam no modelo final** (juntas, 57% da importância):
 
 | # | Variável | Importância | Efeito |
 |---|---|---|---|
@@ -119,12 +124,16 @@ Detalhes em [notebooks/03_otimizacao_ia_responsavel.ipynb](notebooks/03_otimizac
 
 ![SHAP: importância das variáveis](docs/figuras/e3_shap_importancia.png)
 
-**Testes de viés (sexo e faixa etária, no teste, com o limiar final):**
-- **Sexo: sem viés.** Mesma taxa de sinalização (17,8% e 17,6%), recall e taxa de falsos positivos sem diferença significativa (p = 0,19 e p = 0,48) e mesmo AUC (0,663 e 0,666).
-- **Faixa etária: alerta no recall.** A sinalização acompanha o risco real (os idosos são os mais sinalizados), mas o modelo encontra 52% das reinternações abaixo dos 40 anos e só cerca de 30% a partir dos 60 (p < 0,001; razão de 0,57 a 0,61 contra o melhor grupo). A causa é o AUC mais baixo entre os idosos (0,62 contra 0,75), cujo risco depende de fatores ausentes na base. **Recomendações:** monitorar recall e AUC por faixa, estratificar o teste A/B por idade e buscar variáveis de fragilidade.
-- A raça é usada pelo modelo, mas ficou fora desta auditoria, que cobriu os eixos definidos com o negócio.
+**Testes de viés (sexo, faixa etária e raça, no teste, com o modelo final e o limiar de 0,61):**
+- **Sexo: sem viés.** Mesma taxa de sinalização (15,0% e 14,9%), recall e taxa de falsos positivos sem diferença significativa (p = 0,12 e p = 0,40) e mesmo AUC (0,663 e 0,666).
+- **Faixa etária: alerta no recall.** A partir dos 40 anos, a sinalização acompanha o risco real, mas o modelo encontra 50% das reinternações abaixo dos 40 anos e só de 25% a 28% a partir dos 60 (p < 0,001; razão de 0,49 a 0,57 contra o melhor grupo). A causa é o AUC mais baixo entre os idosos (0,62 contra 0,75), cujo risco depende de fatores ausentes na base. **Recomendações:** monitorar recall e AUC por faixa, estratificar o teste A/B por idade e buscar variáveis de fragilidade.
+- **Raça (Caucasian e AfricanAmerican): sem viés de acesso.** Os dois grupos têm risco real parecido (11,7% e 10,9%) e são sinalizados na mesma proporção (15,1% e 15,7%). O recall não difere significativamente (30,5% e 27,3%; p = 0,23; razão de 0,89). A taxa de falsos positivos é um pouco maior entre os afro-americanos (14,3% contra 13,1%; p = 0,08), ou seja, alguns acompanhamentos desnecessários a mais.
+- **O modelo ordena o risco um pouco pior entre os afro-americanos** (AUC de 0,632 contra 0,668). **Essa diferença não vem da variável raça:** ela é praticamente a mesma no modelo com raça e no modelo sem raça (−0,037 e −0,036). Vem do fato de as outras variáveis explicarem uma parte menor do risco desse grupo, o mesmo padrão dos idosos. **Recomendações:** monitorar recall, taxa de falsos positivos e AUC por raça em produção (a raça fica fora do modelo, mas continua no prontuário, o que permite a auditoria), estratificar o teste A/B também por raça e buscar variáveis sociais.
+- Hispanic, Other e Asian somam 4% das altas, com 13 a 45 reinternações cada no teste: são pequenos demais para conclusões e ficaram fora da comparação.
 
-**Modelo final:** [api/modelo/modelo_reinternacao.joblib](api/modelo/modelo_reinternacao.joblib) (pipeline completo + limiar 0,59), com metadados em [api/modelo/metadados.json](api/modelo/metadados.json).
+![Viés por raça](docs/figuras/e3_vies_raca.png)
+
+**Modelo final (versão 1.1.0, sem raça):** [api/modelo/modelo_reinternacao.joblib](api/modelo/modelo_reinternacao.joblib) (pipeline completo + limiar 0,61), com metadados em [api/modelo/metadados.json](api/modelo/metadados.json).
 
 ## 7. Produtização e deploy (Etapa 4)
 
@@ -176,23 +185,23 @@ Resposta:
 ```json
 {
   "id_alta": "exemplo-001",
-  "escore": 0.688,
-  "limiar": 0.59,
+  "escore": 0.697,
+  "limiar": 0.61,
   "acompanhar": true,
   "recomendacao": "Incluir no acompanhamento pós-alta: ligação de enfermagem em até 72 h, revisão de medicação e consulta em até 7 dias.",
   "principais_fatores": [
     {"variavel": "number_inpatient", "descricao": "Internações no ano anterior", "valor": "3",
-     "efeito": "aumenta o risco", "contribuicao": 0.6045},
+     "efeito": "aumenta o risco", "contribuicao": 0.6102},
     {"variavel": "discharge_disposition_id", "descricao": "Destino da alta",
-     "valor": "3 (Discharged/transferred to SNF)", "efeito": "aumenta o risco", "contribuicao": 0.1716},
-    {"variavel": "A1Cresult", "descricao": "Resultado da HbA1c", "valor": ">8",
-     "efeito": "reduz o risco", "contribuicao": -0.0754},
+     "valor": "3 (Discharged/transferred to SNF)", "efeito": "aumenta o risco", "contribuicao": 0.1818},
     {"variavel": "number_emergency", "descricao": "Idas à emergência no ano anterior", "valor": "1",
-     "efeito": "aumenta o risco", "contribuicao": 0.073},
-    {"variavel": "age", "descricao": "Faixa etária", "valor": "[70-80)",
-     "efeito": "aumenta o risco", "contribuicao": 0.0394}
+     "efeito": "aumenta o risco", "contribuicao": 0.0697},
+    {"variavel": "A1Cresult", "descricao": "Resultado da HbA1c", "valor": ">8",
+     "efeito": "reduz o risco", "contribuicao": -0.0647},
+    {"variavel": "num_medications", "descricao": "Nº de medicamentos na internação", "valor": "18",
+     "efeito": "aumenta o risco", "contribuicao": 0.0464}
   ],
-  "versao_modelo": "1.0.0"
+  "versao_modelo": "1.1.0"
 }
 ```
 
@@ -218,21 +227,21 @@ A API calcula o escore na hora, a partir dos dados recebidos. Se você rodar o s
 
 #### Pacientes de exemplo
 
-A pasta [api/exemplos/](api/exemplos/) traz seis pacientes **fictícios**, montados para mostrar como o escore muda com o perfil. Os mesmos pacientes estão na API, em [/exemplos](https://reinternacao-diabetes-api.onrender.com/exemplos): clique no nome de um paciente na tabela para ver a previsão ao vivo. Escores com o modelo 1.0.0 e limiar de 0,59:
+A pasta [api/exemplos/](api/exemplos/) traz seis pacientes **fictícios**, montados para mostrar como o escore muda com o perfil. Os mesmos pacientes estão na API, em [/exemplos](https://reinternacao-diabetes-api.onrender.com/exemplos): clique no nome de um paciente na tabela para ver a previsão ao vivo. Escores com o modelo 1.1.0 (sem raça) e limiar de 0,61:
 
 | Paciente (link da previsão) | Perfil | Escore | Decisão |
 |---|---|---|---|
-| [01_paciente_baixo_risco](https://reinternacao-diabetes-api.onrender.com/exemplos/01_paciente_baixo_risco) | 40 a 50 anos, nenhuma internação anterior, 2 dias internado, alta para casa | 0,269 | cuidado usual |
-| [02_paciente_idoso_baixo_risco](https://reinternacao-diabetes-api.onrender.com/exemplos/02_paciente_idoso_baixo_risco) | 70 a 80 anos, nenhuma internação anterior, 3 dias internado, alta para casa | 0,346 | cuidado usual |
-| [03_paciente_intermediario](https://reinternacao-diabetes-api.onrender.com/exemplos/03_paciente_intermediario) | 50 a 60 anos, 1 internação anterior, 4 dias internado, alta para casa | 0,529 | cuidado usual |
-| [04_paciente_no_limiar](https://reinternacao-diabetes-api.onrender.com/exemplos/04_paciente_no_limiar) | 60 a 70 anos, 1 internação anterior, 5 dias internado, alta com home care | 0,590 | acompanhar |
-| [05_paciente_jovem_alto_risco](https://reinternacao-diabetes-api.onrender.com/exemplos/05_paciente_jovem_alto_risco) | 30 a 40 anos, 4 internações e 2 idas à emergência no ano anterior | 0,774 | acompanhar |
-| [06_paciente_alto_risco](https://reinternacao-diabetes-api.onrender.com/exemplos/06_paciente_alto_risco) | 80 a 90 anos, 6 internações e 3 idas à emergência no ano anterior, alta para SNF | 0,809 | acompanhar |
+| [01_paciente_baixo_risco](https://reinternacao-diabetes-api.onrender.com/exemplos/01_paciente_baixo_risco) | 40 a 50 anos, nenhuma internação anterior, 2 dias internado, alta para casa | 0,271 | cuidado usual |
+| [02_paciente_idoso_baixo_risco](https://reinternacao-diabetes-api.onrender.com/exemplos/02_paciente_idoso_baixo_risco) | 70 a 80 anos, nenhuma internação anterior, 3 dias internado, alta para casa | 0,339 | cuidado usual |
+| [03_paciente_intermediario](https://reinternacao-diabetes-api.onrender.com/exemplos/03_paciente_intermediario) | 50 a 60 anos, 1 internação anterior, 4 dias internado, alta para casa | 0,527 | cuidado usual |
+| [04_paciente_no_limiar](https://reinternacao-diabetes-api.onrender.com/exemplos/04_paciente_no_limiar) | 60 a 70 anos, 1 internação e 1 ida à emergência no ano anterior, 5 dias internado, alta com home care | 0,612 | acompanhar |
+| [05_paciente_jovem_alto_risco](https://reinternacao-diabetes-api.onrender.com/exemplos/05_paciente_jovem_alto_risco) | 30 a 40 anos, 4 internações e 2 idas à emergência no ano anterior | 0,783 | acompanhar |
+| [06_paciente_alto_risco](https://reinternacao-diabetes-api.onrender.com/exemplos/06_paciente_alto_risco) | 80 a 90 anos, 6 internações e 3 idas à emergência no ano anterior, alta para SNF | 0,813 | acompanhar |
 
 O que a tabela mostra:
 
 - **A idade sozinha não decide.** O idoso sem internações anteriores (02) fica abaixo do limiar, e o paciente de 30 a 40 anos com histórico de internações (05) fica bem acima. O histórico de internações (`number_inpatient`) é o fator que mais pesa nos seis casos.
-- **Os casos 03 e 04 ficam perto do limiar.** Pequenas diferenças de perfil mudam a decisão. O caso 04 fica exatamente no limiar e entra no acompanhamento.
+- **Os casos 03 e 04 ficam perto do limiar.** Pequenas diferenças de perfil mudam a decisão. O caso 04 fica logo acima do limiar e entra no acompanhamento.
 - Os perfis são ilustrativos e não vêm de pacientes reais. Testes automatizados ([tests/test_api.py](tests/test_api.py)) conferem que cada arquivo continua válido, que a decisão de cada um bate com esta tabela e que `GET /exemplos/{nome}` devolve exatamente o mesmo resultado que o `POST /prever`. Se o modelo for retreinado, a tabela precisa ser revisada.
 
 ### Rodar localmente
@@ -344,7 +353,7 @@ Ausentes restantes: 0
 ## 10. Próximos passos
 
 - **Piloto e teste A/B** (plano na Etapa 2), estratificado por faixa etária, para medir a eficácia real do acompanhamento.
-- **Monitoramento em produção:** taxa de sinalização, recall e AUC por faixa etária e sexo, e a distribuição das variáveis de entrada (*drift*).
+- **Monitoramento em produção:** taxa de sinalização, recall e AUC por faixa etária, sexo e raça, e a distribuição das variáveis de entrada (*drift*).
 - **Novas variáveis** (fragilidade, apoio social, consulta pós-alta marcada), que são o caminho para passar do teto atual de AUC.
 
 ## Limitações
@@ -354,12 +363,17 @@ Ausentes restantes: 0
 - O modelo **não é uma ferramenta clínica** e não substitui o julgamento profissional.
 - O poder de discriminação é moderado (AUC de cerca de 0,66): parte do que causa reinternação (apoio em casa, adesão, acesso a consulta) não está nos dados.
 - O impacto financeiro depende de premissas da literatura, principalmente da eficácia do acompanhamento. O teste A/B foi desenhado para medi-la no próprio hospital.
-- O recall é menor entre os pacientes de 60 anos ou mais (ver Etapa 3). A auditoria de viés cobriu sexo e faixa etária.
+- O recall é menor entre os pacientes de 60 anos ou mais (ver Etapa 3), e o modelo ordena o risco um pouco pior entre os afro-americanos, mesmo sem usar a raça. Na auditoria por raça, só Caucasian e AfricanAmerican têm amostra para conclusões.
 - Os escores não são probabilidades calibradas (por causa do peso de classe). Para decidir, vale o limiar, e não o valor do escore.
 
 ## Referências
 
 - Strack, B. et al. (2014). *Impact of HbA1c Measurement on Hospital Readmission Rates: Analysis of 70,000 Clinical Database Patient Records.* BioMed Research International, 2014, 781670.
 - UCI Machine Learning Repository: Diabetes 130-US Hospitals for Years 1999-2008.
-- AHRQ, Healthcare Cost and Utilization Project (HCUP), Statistical Briefs #278 e #304.
+- Weiss, A. J.; Jiang, H. J. (2021). *Overview of Clinical Conditions With Frequent and Costly Hospital Readmissions by Payer, 2018.* HCUP Statistical Brief #278. AHRQ.
+- AHRQ, Healthcare Cost and Utilization Project (HCUP), Statistical Brief #304.
 - Leppin, A. L. et al. (2014). *Preventing 30-Day Hospital Readmissions: A Systematic Review and Meta-analysis of Randomized Trials.* JAMA Internal Medicine, 174(7), 1095-1107.
+- Gardner, R. et al. (2014). *Is Implementation of the Care Transitions Intervention Associated with Cost Avoidance After Hospital Discharge?* Journal of General Internal Medicine, 29(6), 878-884.
+- CMS (2025). Medicare Physician Fee Schedule, CY 2026: regra final CMS-1832-F e arquivo de RVUs RVU26A (CPT 99495 e 99496).
+- Kripalani, S. et al. (2019). *A Transition Care Coordinator Model Reduces Hospital Readmissions and Costs.* Contemporary Clinical Trials, 81, 55-61.
+- Coors, M. et al. (2025). *Cost-effectiveness and cost-utility analysis of a nurse-led, transitional care model to improve care coordination for patients with cardiovascular diseases: results from the "Cardiolotse" study.* The European Journal of Health Economics, 26(5), 697-710.

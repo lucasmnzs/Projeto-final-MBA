@@ -41,12 +41,12 @@ async def ciclo_de_vida(app: FastAPI):
 
 app = FastAPI(
     title="API de risco de reinternação em 30 dias",
-    version="1.0.0",
+    version="1.1.0",
     description=(
         "Recebe os dados de uma alta hospitalar de paciente diabético e devolve o **escore de risco** "
         "de reinternação em até 30 dias, a **decisão** de incluir ou não no acompanhamento pós-alta "
         "e os **principais fatores** que pesaram (SHAP).\n\n"
-        "Modelo: LightGBM otimizado com Optuna, treinado na base Diabetes 130-US Hospitals "
+        "Modelo: LightGBM otimizado com Optuna, sem raça, treinado na base Diabetes 130-US Hospitals "
         "(UCI, 1999-2008). AUC-ROC de 0,665 no teste.\n\n" + AVISO
     ),
     lifespan=ciclo_de_vida,

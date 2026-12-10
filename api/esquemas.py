@@ -45,7 +45,7 @@ class Alta(BaseModel):
 
     # Paciente
     race: Optional[Literal["Caucasian", "AfricanAmerican", "Hispanic", "Asian", "Other"]] = Field(
-        None, description="Raça registrada no prontuário (vazio = desconhecida)")
+        None, description="Raça registrada no prontuário (vazio = desconhecida). Aceita por fazer parte do formato da base original, mas NÃO é usada pelo modelo desde a versão 1.1.0")
     gender: Literal["Female", "Male"] = Field(..., description="Sexo")
     age: FaixaEtaria = Field(..., description="Faixa etária de 10 anos, ex.: [70-80)")
 

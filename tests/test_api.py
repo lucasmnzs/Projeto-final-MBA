@@ -28,8 +28,16 @@ def test_saude(cliente):
 def test_modelo_expoe_limiar_e_features(cliente):
     m = cliente.get("/modelo").json()
     assert 0 < m["limiar"] < 1
-    assert len(m["features_numericas"]) + len(m["features_categoricas"]) == 38
+    assert len(m["features_numericas"]) + len(m["features_categoricas"]) == 37
     assert "number_diagnoses" in m["fora_do_modelo"]
+    assert "race" in m["fora_do_modelo"] and "race" not in m["features_categoricas"]
+
+
+def test_raca_nao_muda_o_escore(cliente):
+    """O modelo final não usa a raça: qualquer valor informado (ou nenhum) dá o mesmo escore."""
+    escores = {cliente.post("/prever", json={**EXEMPLO, "race": r}).json()["escore"]
+               for r in ["Caucasian", "AfricanAmerican", "Hispanic", "Asian", "Other", None]}
+    assert len(escores) == 1
 
 
 def test_prever_exemplo(cliente):
